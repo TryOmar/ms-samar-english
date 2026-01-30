@@ -218,43 +218,43 @@ body {
 }
 
 /* Resource Card - Premium Look */
+/* Smart Brand Colors defaults */
 .resource-card {
-    background: var(--card-bg);
+    --brand-hue: 215;
+    /* Default Navy/Blue hue */
+    --card-bg-color: #ffffff;
+    --card-border-color: rgba(0, 0, 0, 0.04);
+    --card-top-border: 4px solid hsl(var(--brand-hue), 70%, 90%);
+    /* Subtle top border default */
+
+    background: var(--card-bg-color);
     border-radius: var(--border-radius);
     padding: 2.5rem;
     box-shadow: var(--shadow-sm);
-    transition: var(--transition);
-    border: 1px solid rgba(0, 0, 0, 0.03);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid var(--card-border-color);
+    border-top: var(--card-top-border);
     display: flex;
     flex-direction: column;
     position: relative;
     overflow: hidden;
     animation: fadeIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
     opacity: 0;
-    /* JS handles animation */
 }
 
-/* Top colored accent line on cards */
 .resource-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--primary-color), var(--accent-color));
-    opacity: 0;
-    transition: var(--transition);
+    display: none;
 }
 
-.resource-card:hover::before {
-    opacity: 1;
-}
-
-.resource-card:hover {
+/* Hover & Active State - Full Color Flood */
+.resource-card:hover,
+.resource-card.colored {
     transform: translateY(-8px);
-    box-shadow: var(--shadow-lg);
-    border-color: rgba(26, 54, 93, 0.05);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    /* Tint the background with the brand color */
+    --card-bg-color: hsl(var(--brand-hue), 100%, 98%);
+    --card-border-color: hsl(var(--brand-hue), 80%, 85%);
+    border-top-color: hsl(var(--brand-hue), 70%, 50%);
 }
 
 .resource-meta {
@@ -269,57 +269,58 @@ body {
 
 .resource-category {
     display: inline-block;
-    padding: 0.15rem 0.5rem;
+    padding: 0.35rem 0.75rem;
     border-radius: var(--border-radius-pill);
-    font-size: 0.6rem;
+    font-size: 0.65rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    background: rgba(26, 54, 93, 0.06);
-    color: var(--primary-color);
+    background: #f3f4f6;
+    /* Neutral Gray */
+    color: #6b7280;
+    /* Neutral Text */
+    border: 1px solid transparent;
     transition: var(--transition);
 }
 
-/* Pricing Modifiers for Categories */
-.pricing-free {
-    background: rgba(56, 161, 105, 0.1);
-    color: var(--success);
-    border: 1px solid rgba(56, 161, 105, 0.2);
-}
-
-.pricing-partial {
-    background: rgba(49, 130, 206, 0.1);
-    /* Blue for partial/freemium */
-    color: #2b6cb0;
-    border: 1px solid rgba(49, 130, 206, 0.2);
-}
-
+/* Pricing Modifiers - initially neutral too */
+.pricing-free,
+.pricing-partial,
 .pricing-paid {
-    background: rgba(214, 158, 46, 0.1);
-    color: var(--accent-hover);
-    border: 1px solid rgba(214, 158, 46, 0.2);
+    background: #f3f4f6;
+    color: #6b7280;
+    border: 1px solid transparent;
 }
 
-.resource-card:hover .resource-category {
-    background: var(--primary-color);
-    color: white;
+/* Hover/Active States */
+.resource-card:hover .resource-category,
+.resource-card.colored .resource-category {
+    background: hsl(var(--brand-hue), 85%, 92%);
+    color: hsl(var(--brand-hue), 70%, 35%);
+    border-color: hsl(var(--brand-hue), 70%, 80%);
 }
 
-.resource-card:hover .resource-category.pricing-free {
-    background: var(--success);
-    color: white;
+/* Specific pricing colors on hover */
+.resource-card:hover .resource-category.pricing-free,
+.resource-card.colored .resource-category.pricing-free {
+    background: rgba(56, 161, 105, 0.15);
+    color: #2f855a;
+    border-color: rgba(56, 161, 105, 0.3);
 }
 
-.resource-card:hover .resource-category.pricing-partial {
-    background: #3182ce;
-    color: white;
+.resource-card:hover .resource-category.pricing-partial,
+.resource-card.colored .resource-category.pricing-partial {
+    background: rgba(49, 130, 206, 0.15);
+    color: #2c5282;
+    border-color: rgba(49, 130, 206, 0.3);
 }
 
-.resource-card:hover .resource-category.pricing-paid {
-    background: var(--accent-color);
-    color: white;
+.resource-card:hover .resource-category.pricing-paid,
+.resource-card.colored .resource-category.pricing-paid {
+    background: rgba(214, 158, 46, 0.15);
+    color: #975a16;
+    border-color: rgba(214, 158, 46, 0.3);
 }
-
 
 .resource-header-row {
     display: flex;
@@ -330,40 +331,80 @@ body {
 
 .resource-icon-wrapper {
     flex-shrink: 0;
-    width: 40px;
-    height: 40px;
-    background: rgba(26, 54, 93, 0.05);
-    /* very light primary */
-    color: var(--primary-color);
-    border-radius: 10px;
+    width: 54px;
+    height: 54px;
+    background: #ffffff;
+    /* Clean white circle */
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    /* Bouncy transition */
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    border: 1px solid rgba(0, 0, 0, 0.03);
+    color: #9ca3af;
+    /* Neutral gray initially */
+    position: relative;
+    z-index: 2;
+}
+
+/* Ensure favicons fit nicely */
+.resource-favicon {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    border-radius: 0;
+    /* Remove rounding on the image itself */
+    filter: grayscale(100%);
     transition: var(--transition);
 }
 
-.resource-card:hover .resource-icon-wrapper {
-    background: var(--primary-color);
-    color: white;
-    transform: scale(1.1) rotate(-5deg);
+/* Hover Effect: float up and glow with brand color */
+.resource-card:hover .resource-icon-wrapper,
+.resource-card.colored .resource-icon-wrapper {
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 8px 20px -4px hsl(var(--brand-hue), 70%, 85%);
+    border-color: hsl(var(--brand-hue), 80%, 85%);
+    color: hsl(var(--brand-hue), 70%, 50%);
+}
+
+.resource-card:hover .resource-favicon,
+.resource-card.colored .resource-favicon {
+    filter: grayscale(0%);
+}
+
+.resource-card.colored .resource-category {
+    background: hsl(var(--brand-hue), 75%, 88%);
+    color: hsl(var(--brand-hue), 70%, 35%);
+    border-color: hsl(var(--brand-hue), 70%, 75%);
 }
 
 .resource-name {
     font-family: var(--font-heading);
     font-size: 1.5rem;
     /* slightly smaller to accommodate icon */
-    color: var(--primary-color);
+    color: #1f2937;
     line-height: 1.2;
     font-weight: 600;
     margin-bottom: 0;
     /* Handled by row gap/margin */
     padding-top: 0.2rem;
     /* visually align with icon */
+    transition: var(--transition);
+}
+
+.resource-card:hover .resource-name {
+    color: hsl(var(--brand-hue), 70%, 35%);
+}
+
+.resource-card.colored .resource-name {
+    color: hsl(var(--brand-hue), 70%, 35%);
 }
 
 .resource-desc {
     font-size: 1rem;
-    color: var(--text-muted);
+    color: #6b7280;
     margin-bottom: 2rem;
     flex-grow: 1;
     line-height: 1.6;
@@ -371,6 +412,15 @@ body {
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    transition: var(--transition);
+}
+
+.resource-card:hover .resource-desc {
+    color: var(--text-main);
+}
+
+.resource-card.colored .resource-desc {
+    color: #4a5568;
 }
 
 .resource-link {
@@ -400,7 +450,7 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    background: var(--primary-color);
+    background: hsl(var(--brand-hue), 70%, 50%);
     z-index: -1;
     transform: scaleX(0);
     transform-origin: right;
@@ -416,6 +466,11 @@ body {
 .resource-link:hover::after {
     transform: scaleX(1);
     transform-origin: left;
+}
+
+.resource-card:hover .resource-link,
+.resource-card.colored .resource-link {
+    background: hsl(var(--brand-hue), 70%, 42%);
 }
 
 /* Loading State */

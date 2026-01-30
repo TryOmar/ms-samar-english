@@ -1,7 +1,46 @@
 
 document.addEventListener('DOMContentLoaded', () => {
     init();
+    setupMobileScrollColorTrigger();
 });
+
+// Mobile scroll trigger for card coloring
+function setupMobileScrollColorTrigger() {
+    // Only apply on mobile devices
+    const isMobile = window.innerWidth <= 768;
+    if (!isMobile) return;
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('colored');
+            }
+        });
+    }, {
+        threshold: 0.1 // Trigger when 10% of card is visible
+    });
+
+    // Observe all cards once they're rendered
+    const observeCards = () => {
+        const cards = document.querySelectorAll('.resource-card');
+        cards.forEach(card => {
+            observer.observe(card);
+        });
+    };
+
+    // Observe cards when they're first rendered
+    observeCards();
+
+    // Also re-observe when filters are applied
+    const originalRender = window.renderResources;
+    window.renderResources = function (items) {
+        originalRender(items);
+        // Small delay to ensure cards are added to DOM
+        setTimeout(() => {
+            observeCards();
+        }, 10);
+    };
+}
 
 const SHEET_ID = '1sv3u28K_GZgOdbuWWKI9FGNw_V-HgY7fh7U7n2BSnG8';
 const API_KEY = 'AIzaSyCeHpaKdtMFln7tpZefeNluAfwvPlQbzjk';
@@ -240,10 +279,32 @@ function renderResources(items) {
             pricingText = 'Partial Free'; // Updated Name
         }
 
+        // ... existing link logic ...
+
+        let brandHue = 215; // Default Blue
+        let iconContent;
+
+        try {
+            if (link) {
+                const urlObj = new URL(link);
+                const domain = urlObj.hostname;
+                // brandHue = getDomainHue(domain); // Removed to prevent random orange fallback
+
+                // Smart Favicon
+                iconContent = `<img src="https://www.google.com/s2/favicons?domain=${domain}&sz=64" alt="${item.name}" class="resource-favicon">`;
+            } else {
+                iconContent = getCategoryIcon(item.category);
+            }
+        } catch (e) {
+            iconContent = getCategoryIcon(item.category);
+        }
+
+        card.style.setProperty('--brand-hue', brandHue); // Smart Variable
+
         card.innerHTML = `
             <div class="resource-header-row">
                 <div class="resource-icon-wrapper">
-                    ${getCategoryIcon(item.category)}
+                    ${iconContent}
                 </div>
                 <h3 class="resource-name">${item.name}</h3>
             </div>
@@ -260,8 +321,140 @@ function renderResources(items) {
             </div>
         `;
 
-        grid.appendChild(card);
+        if (link) {
+            // Need to append first to querySelector
+            grid.appendChild(card);
+
+            // Now handle the image logic (Color Extraction)
+            // We use unavatar.io because it supports CORS, which allows ColorThief to work.
+            const domain = new URL(link).hostname;
+            // Create image element programmatically to ensure we catch onload event correctly
+            const img = new Image();
+            img.crossOrigin = "Anonymous";
+            img.className = "resource-favicon";
+            img.alt = item.name;
+
+            img.onload = function () {
+                try {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    // Use natural dimensions to get accurate pixel data
+                    canvas.width = img.naturalWidth || 50;
+                    canvas.height = img.naturalHeight || 50;
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const data = imageData.data;
+
+                    const colorCount = {};
+                    let totalBrightness = 0;
+                    let pixelCount = 0;
+
+                    for (let i = 0; i < data.length; i += 4) {
+                        const r = data[i];
+                        const g = data[i + 1];
+                        const b = data[i + 2];
+                        const alpha = data[i + 3];
+
+                        if (alpha < 128) continue; // skip transparent pixels
+
+                        // Ignore strictly white/near-white backgrounds
+                        if (r > 245 && g > 245 && b > 245) continue;
+
+                        // For brightness calc
+                        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                        totalBrightness += brightness;
+                        pixelCount++;
+
+                        const key = `${r},${g},${b}`;
+                        colorCount[key] = (colorCount[key] || 0) + 1;
+                    }
+
+                    // Smart Background Logic (Light/Dark Icon)
+                    const avgBrightness = pixelCount > 0 ? totalBrightness / pixelCount : 255;
+                    const iconWrapper = card.querySelector('.resource-icon-wrapper');
+                    if (iconWrapper) {
+                        if (avgBrightness > 200) {
+                            // Very light icon -> needs dark background
+                            iconWrapper.classList.add('bg-dark');
+                        } else {
+                            // Default clean white/light background
+                            iconWrapper.classList.remove('bg-dark');
+                            iconWrapper.classList.add('bg-light');
+                        }
+                    }
+
+                    // Sort to find dominant color
+                    const sortedColors = Object.entries(colorCount).sort((a, b) => b[1] - a[1]);
+
+                    if (sortedColors.length > 0) {
+                        const dominantColorKey = sortedColors[0][0]; // "r,g,b"
+                        const [r, g, b] = dominantColorKey.split(',').map(Number);
+
+                        const hsl = rgbToHsl(r, g, b); // [h, s, l]
+
+                        // CHECK: If saturation is very low, it's black/gray/white.
+                        // We don't want "Red" (Hue 0) or muddy colors. 
+                        // Fallback to our nice Navy Blue (215) if it's achromatic.
+                        if (hsl[1] < 15) {
+                            card.style.setProperty('--brand-hue', 215);
+                        } else {
+                            card.style.setProperty('--brand-hue', hsl[0]);
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Color extract failed', e);
+                }
+            };
+
+            img.onerror = function () {
+                // Return to category icon if fetch fails
+                const wrapper = card.querySelector('.resource-icon-wrapper');
+                if (wrapper) wrapper.innerHTML = getCategoryIcon(item.category);
+                // Keep the hash-based color fallback
+            };
+
+            img.src = `https://unavatar.io/${domain}?fallback=false`;
+
+            // Insert into the wrapper
+            const wrapper = card.querySelector('.resource-icon-wrapper');
+            if (wrapper) {
+                wrapper.innerHTML = '';
+                wrapper.appendChild(img);
+            }
+        } else {
+            grid.appendChild(card);
+        }
     });
+}
+
+function rgbToHsl(r, g, b) {
+    r /= 255, g /= 255, b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min) / 2;
+
+    if (max === min) {
+        h = s = 0; // achromatic
+    } else {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+            case g: h = (b - r) / d + 2; break;
+            case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+    }
+    return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+}
+
+// Generate a consistent hue (0-360) from a string
+function getDomainHue(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return Math.abs(hash % 360);
 }
 
 function getCategoryIcon(categoryString) {
