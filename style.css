@@ -1,41 +1,44 @@
 :root {
     /* Brand Colors - Premium Education Palette */
-    --primary-color: #1a365d; /* Classic Navy */
+    --primary-color: #1a365d;
+    /* Classic Navy */
     --primary-light: #2c5282;
     --primary-dark: #102a4e;
-    
-    --accent-color: #d69e2e; /* refined gold */
+
+    --accent-color: #d69e2e;
+    /* refined gold */
     --accent-hover: #b7791f;
-    
+
     --success: #38a169;
-    
+
     /* Backgrounds */
-    --bg-color: #f0f4f8; /* Very light cool gray */
+    --bg-color: #f0f4f8;
+    /* Very light cool gray */
     --bg-gradient: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
-    
+
     --card-bg: #ffffff;
     --glass-bg: rgba(255, 255, 255, 0.9);
-    
+
     /* Text */
     --text-main: #2d3748;
     --text-muted: #718096;
     --text-light: #a0aec0;
-    
+
     /* Structure */
     --border-radius: 12px;
     --border-radius-lg: 24px;
     --border-radius-pill: 50px;
-    
+
     /* Typography */
     --font-heading: 'Playfair Display', serif;
     --font-body: 'Outfit', sans-serif;
-    
+
     /* Shadows & Effects */
     --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
     --shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
     --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
     --shadow-glow: 0 0 20px rgba(26, 54, 93, 0.15);
-    
+
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     --slide-up: translateY(-5px);
 }
@@ -49,7 +52,8 @@
 body {
     font-family: var(--font-body);
     background: var(--bg-gradient);
-    background-attachment: fixed; /* Parallax-like effect */
+    background-attachment: fixed;
+    /* Parallax-like effect */
     color: var(--text-main);
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
@@ -80,7 +84,7 @@ body {
     margin-bottom: 1rem;
     line-height: 1.1;
     letter-spacing: -1px;
-    text-shadow: 2px 2px 0px rgba(255,255,255,0.5);
+    text-shadow: 2px 2px 0px rgba(255, 255, 255, 0.5);
 }
 
 .title .highlight {
@@ -117,11 +121,11 @@ body {
     border-radius: var(--border-radius-pill);
     font-family: var(--font-body);
     font-size: 1.1rem;
-    
+
     background: var(--glass-bg);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    
+
     box-shadow: var(--shadow-md);
     transition: var(--transition);
     color: var(--primary-color);
@@ -149,18 +153,39 @@ body {
     transition: var(--transition);
 }
 
-.search-bar input:focus + .search-icon {
+.search-bar input:focus+.search-icon {
     color: var(--accent-color);
 }
 
 /* Filter Container */
 .filter-container {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+    margin-top: 3rem;
+    padding: 0 1rem;
+}
+
+.filter-group-wrapper {
+    width: 100%;
+    max-width: 900px;
+}
+
+.filter-group-wrapper h3 {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    text-align: center;
+}
+
+.filter-group {
+    display: flex;
     justify-content: center;
     flex-wrap: wrap;
     gap: 0.8rem;
-    margin-top: 2.5rem;
-    padding: 0 1rem;
 }
 
 /* Filter Chip */
@@ -217,7 +242,8 @@ body {
     position: relative;
     overflow: hidden;
     animation: fadeIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-    opacity: 0; /* JS handles animation */
+    opacity: 0;
+    /* JS handles animation */
 }
 
 /* Top colored accent line on cards */
@@ -243,6 +269,13 @@ body {
     border-color: rgba(26, 54, 93, 0.05);
 }
 
+.resource-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.2rem;
+}
+
 .resource-category {
     display: inline-block;
     padding: 0.4rem 1rem;
@@ -251,15 +284,56 @@ body {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 1px;
-    margin-bottom: 1.2rem;
     background: rgba(26, 54, 93, 0.06);
     color: var(--primary-color);
-    width: fit-content;
     transition: var(--transition);
+}
+
+.resource-pricing {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.4rem 0.8rem;
+    border-radius: var(--border-radius-pill);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.pricing-free {
+    background: rgba(56, 161, 105, 0.1);
+    color: var(--success);
+    border: 1px solid rgba(56, 161, 105, 0.2);
+}
+
+.pricing-partial {
+    background: rgba(49, 130, 206, 0.1);
+    /* Blue for partial/freemium */
+    color: #2b6cb0;
+    border: 1px solid rgba(49, 130, 206, 0.2);
+}
+
+.pricing-paid {
+    background: rgba(214, 158, 46, 0.1);
+    color: var(--accent-hover);
+    border: 1px solid rgba(214, 158, 46, 0.2);
 }
 
 .resource-card:hover .resource-category {
     background: var(--primary-color);
+    color: white;
+}
+
+.resource-card:hover .resource-pricing.pricing-free {
+    background: var(--success);
+    color: white;
+}
+
+.resource-card:hover .resource-pricing.pricing-partial {
+    background: #3182ce;
+    color: white;
+}
+
+.resource-card:hover .resource-pricing.pricing-paid {
+    background: var(--accent-color);
     color: white;
 }
 
@@ -356,7 +430,9 @@ body {
 
 /* Animations */
 @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 @keyframes fadeIn {
@@ -364,6 +440,7 @@ body {
         opacity: 0;
         transform: translateY(20px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -372,8 +449,13 @@ body {
 
 /* Responsive Design */
 @media (max-width: 1024px) {
-    .title { font-size: 3rem; }
-    .resource-grid { gap: 2rem; }
+    .title {
+        font-size: 3rem;
+    }
+
+    .resource-grid {
+        gap: 2rem;
+    }
 }
 
 @media (max-width: 768px) {
@@ -384,7 +466,7 @@ body {
     .title {
         font-size: 2.5rem;
     }
-    
+
     .subtitle {
         font-size: 1.1rem;
         margin-bottom: 2rem;
@@ -394,15 +476,15 @@ body {
         grid-template-columns: 1fr;
         gap: 1.5rem;
     }
-    
+
     .resource-card {
         padding: 1.5rem;
     }
-    
+
     .filter-container {
         gap: 0.5rem;
     }
-    
+
     .filter-chip {
         padding: 0.5rem 1rem;
         font-size: 0.85rem;

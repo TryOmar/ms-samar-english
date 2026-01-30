@@ -10,7 +10,8 @@ const API_URL = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/value
 
 // State
 let allResources = [];
-let activeFilters = new Set();
+let activeCategoryFilters = new Set();
+let activePricingFilters = new Set();
 let currentSearchTerm = '';
 
 async function init() {
@@ -18,9 +19,12 @@ async function init() {
         const data = await fetchResources();
         allResources = data;
 
-        // Extract and render filters first
-        const tags = extractTags(data);
-        renderFilters(tags);
+        // Extract and render filters
+        const categories = extractTags(data, 'category');
+        const pricingTypes = extractTags(data, 'pricing');
+
+        renderFilters(categories, 'category');
+        renderFilters(pricingTypes, 'pricing');
 
         // Initial render
         filterAndRender();
@@ -61,6 +65,7 @@ function parseSheetData(rows) {
             else if (key.includes('url')) key = 'url';
             else if (key.includes('category')) key = 'category';
             else if (key.includes('description')) key = 'description';
+            else if (key.includes('pricing')) key = 'pricing';
 
             entry[key] = row[index] || '';
         });
@@ -73,29 +78,42 @@ function parseSheetData(rows) {
     return data;
 }
 
-function extractTags(items) {
+function extractTags(items, field) {
     const tags = new Set();
     items.forEach(item => {
-        if (!item.category) return;
-        // Split by " / " or just "/" or ","
-        const parts = item.category.split(/\s*\/\s*|\s*,\s*/);
+        const value = item[field];
+        if (!value) return;
+
+        // Categories can be split, pricing usually isn't but let's be safe
+        const parts = field === 'category' ? value.split(/\s*\/\s*|\s*,\s*/) : [value];
         parts.forEach(part => {
-            if (part.trim()) tags.add(part.trim());
+            if (part && part.trim()) tags.add(part.trim());
         });
     });
     return Array.from(tags).sort();
 }
 
-function renderFilters(tags) {
-    const container = document.getElementById('filterContainer');
+function renderFilters(tags, type) {
+    const containerId = type === 'category' ? 'categoryFilter' : 'pricingFilter';
+    let container = document.getElementById(containerId);
+
+    if (!container) {
+        const parent = document.getElementById('filterContainer');
+        const wrapper = document.createElement('div');
+        wrapper.className = 'filter-group-wrapper';
+        wrapper.innerHTML = `<h3>${type === 'category' ? 'Categories' : 'Pricing'}</h3><div id="${containerId}" class="filter-group"></div>`;
+        parent.appendChild(wrapper);
+        container = wrapper.querySelector('.filter-group');
+    }
+
     container.innerHTML = '';
 
-    // "All" chip (effectively clears filters)
+    // "All" chip
     const allChip = document.createElement('div');
-    allChip.className = 'filter-chip active'; // Default active
+    allChip.className = 'filter-chip active';
     allChip.textContent = 'All';
     allChip.dataset.tag = 'all';
-    allChip.onclick = () => toggleFilter('all', allChip);
+    allChip.onclick = () => toggleFilter('all', allChip, type);
     container.appendChild(allChip);
 
     tags.forEach(tag => {
@@ -103,36 +121,34 @@ function renderFilters(tags) {
         chip.className = 'filter-chip';
         chip.textContent = tag;
         chip.dataset.tag = tag;
-        chip.onclick = () => toggleFilter(tag, chip);
+        chip.onclick = () => toggleFilter(tag, chip, type);
         container.appendChild(chip);
     });
 }
 
-function toggleFilter(tag, chipElement) {
-    const allChip = document.querySelector('.filter-chip[data-tag="all"]');
+function toggleFilter(tag, chipElement, type) {
+    const activeSet = type === 'category' ? activeCategoryFilters : activePricingFilters;
+    const containerId = type === 'category' ? 'categoryFilter' : 'pricingFilter';
+    const allChip = document.querySelector(`#${containerId} .filter-chip[data-tag="all"]`);
 
     if (tag === 'all') {
-        // Clear all filters
-        activeFilters.clear();
-        // Reset visual state
-        document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+        activeSet.clear();
+        document.querySelectorAll(`#${containerId} .filter-chip`).forEach(c => c.classList.remove('active'));
         allChip.classList.add('active');
     } else {
-        // If "All" was active, deactivate it
-        if (activeFilters.size === 0) {
+        if (activeSet.size === 0) {
             allChip.classList.remove('active');
         }
 
-        if (activeFilters.has(tag)) {
-            activeFilters.delete(tag);
+        if (activeSet.has(tag)) {
+            activeSet.delete(tag);
             chipElement.classList.remove('active');
         } else {
-            activeFilters.add(tag);
+            activeSet.add(tag);
             chipElement.classList.add('active');
         }
 
-        // If no filters left, reactivate "All"
-        if (activeFilters.size === 0) {
+        if (activeSet.size === 0) {
             allChip.classList.add('active');
         }
     }
@@ -150,27 +166,26 @@ function setupSearch() {
 
 function filterAndRender() {
     const filtered = allResources.filter(item => {
-        // 1. Text Search Filter
+        // 1. Text Search
         const matchesSearch = !currentSearchTerm ||
             (item.name && item.name.toLowerCase().includes(currentSearchTerm)) ||
             (item.description && item.description.toLowerCase().includes(currentSearchTerm)) ||
             (item.category && item.category.toLowerCase().includes(currentSearchTerm));
 
-        // 2. Tag Filter
-        // If activeFilters is empty, we show all (technically "All" mode)
-        // If activeFilters has items, the resource must match AT LEAST ONE of the selected tags (OR logic)
-        // OR strict AND logic? Usually for categories "OR" is better for exploration, but "AND" is better for narrowing.
-        // Given the data "Listening / Vocabulary", a user clicking "Listening" expects to see it.
-        // Let's do: If filters are selected, Item must contain at least one of the active tags.
-
-        let matchesTags = true;
-        if (activeFilters.size > 0) {
-            // Check if item categories overlap with active filters
+        // 2. Category Filter
+        let matchesCategory = true;
+        if (activeCategoryFilters.size > 0) {
             const itemTags = item.category.split(/\s*\/\s*|\s*,\s*/).map(t => t.trim());
-            matchesTags = itemTags.some(tag => activeFilters.has(tag));
+            matchesCategory = itemTags.some(tag => activeCategoryFilters.has(tag));
         }
 
-        return matchesSearch && matchesTags;
+        // 3. Pricing Filter
+        let matchesPricing = true;
+        if (activePricingFilters.size > 0) {
+            matchesPricing = activePricingFilters.has(item.pricing || 'Free');
+        }
+
+        return matchesSearch && matchesCategory && matchesPricing;
     });
 
     renderResources(filtered);
@@ -203,8 +218,22 @@ function renderResources(items) {
             link = 'https://' + link;
         }
 
+        // Professional Pricing Badge Logic
+        const pricingText = (item.pricing || 'Free').trim();
+        const lowerPricing = pricingText.toLowerCase();
+
+        let pricingClass = 'pricing-paid';
+        if (lowerPricing === 'free') {
+            pricingClass = 'pricing-free';
+        } else if (lowerPricing.includes('partial') || lowerPricing.includes('freemium')) {
+            pricingClass = 'pricing-partial';
+        }
+
         card.innerHTML = `
-            <span class="resource-category">${item.category || 'General'}</span>
+            <div class="resource-meta">
+                <span class="resource-category">${item.category || 'General'}</span>
+                <span class="resource-pricing ${pricingClass}">${pricingText}</span>
+            </div>
             <h3 class="resource-name">${item.name}</h3>
             <p class="resource-desc">${item.description || 'No description available.'}</p>
             <a href="${link}" target="_blank" rel="noopener noreferrer" class="resource-link">
