@@ -1,4 +1,169 @@
 
+// ==========================================
+// PARTICLE SYSTEM - Interactive Background
+// ==========================================
+class ParticleSystem {
+    constructor() {
+        this.canvas = document.getElementById('particleCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.particles = [];
+        this.mouse = { x: null, y: null, radius: 80 };
+        // Responsive particle count - less on mobile
+        const isMobile = window.innerWidth <= 768;
+        this.particleCount = isMobile ? 1200 : 4000;
+        this.colors = ['#1a365d', '#2c5282', '#d69e2e', '#38a169', '#718096'];
+        
+        this.init();
+        this.animate();
+        this.setupEventListeners();
+    }
+    
+    init() {
+        this.resize();
+        this.createParticles();
+    }
+    
+    resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+    }
+    
+    createParticles() {
+        this.particles = [];
+        for (let i = 0; i < this.particleCount; i++) {
+            this.particles.push(new Particle(this));
+        }
+    }
+    
+    setupEventListeners() {
+        window.addEventListener('resize', () => {
+            this.resize();
+            this.createParticles();
+        });
+        
+        window.addEventListener('mousemove', (e) => {
+            this.mouse.x = e.clientX;
+            this.mouse.y = e.clientY;
+        });
+        
+        window.addEventListener('mouseout', () => {
+            this.mouse.x = null;
+            this.mouse.y = null;
+        });
+        
+        // Touch support for mobile
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches[0]) {
+                this.mouse.x = e.touches[0].clientX;
+                this.mouse.y = e.touches[0].clientY;
+            }
+        }, { passive: true });
+        
+        window.addEventListener('touchend', () => {
+            this.mouse.x = null;
+            this.mouse.y = null;
+        });
+    }
+    
+    animate() {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        for (let particle of this.particles) {
+            particle.update();
+            particle.draw();
+        }
+        
+        requestAnimationFrame(() => this.animate());
+    }
+}
+
+class Particle {
+    constructor(system) {
+        this.system = system;
+        this.ctx = system.ctx;
+        this.canvas = system.canvas;
+        
+        this.x = Math.random() * this.canvas.width;
+        this.y = Math.random() * this.canvas.height;
+        this.baseX = this.x;
+        this.baseY = this.y;
+        
+        this.size = Math.random() * 1.5 + 0.5; // Very small particles (0.5 - 2px)
+        this.density = Math.random() * 30 + 10; // How strongly it reacts to mouse
+        
+        this.color = system.colors[Math.floor(Math.random() * system.colors.length)];
+        this.alpha = Math.random() * 0.5 + 0.3;
+        
+        // Subtle floating motion
+        this.vx = (Math.random() - 0.5) * 0.3;
+        this.vy = (Math.random() - 0.5) * 0.3;
+        this.angle = Math.random() * Math.PI * 2;
+        this.angleSpeed = Math.random() * 0.01 + 0.005;
+        this.floatRadius = Math.random() * 2 + 1;
+    }
+    
+    update() {
+        const mouse = this.system.mouse;
+        
+        // Subtle floating animation
+        this.angle += this.angleSpeed;
+        const floatX = Math.cos(this.angle) * this.floatRadius;
+        const floatY = Math.sin(this.angle) * this.floatRadius;
+        
+        // Mouse interaction - particles flee from cursor
+        if (mouse.x !== null && mouse.y !== null) {
+            const dx = mouse.x - this.x;
+            const dy = mouse.y - this.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance < mouse.radius) {
+                const force = (mouse.radius - distance) / mouse.radius;
+                const forceDirectionX = dx / distance;
+                const forceDirectionY = dy / distance;
+                
+                // Push particle away from mouse
+                const moveX = forceDirectionX * force * this.density;
+                const moveY = forceDirectionY * force * this.density;
+                
+                this.x -= moveX;
+                this.y -= moveY;
+            } else {
+                // Smoothly return to base position with floating
+                const targetX = this.baseX + floatX;
+                const targetY = this.baseY + floatY;
+                this.x += (targetX - this.x) * 0.03;
+                this.y += (targetY - this.y) * 0.03;
+            }
+        } else {
+            // No mouse - gentle floating only
+            const targetX = this.baseX + floatX;
+            const targetY = this.baseY + floatY;
+            this.x += (targetX - this.x) * 0.05;
+            this.y += (targetY - this.y) * 0.05;
+        }
+    }
+    
+    draw() {
+        this.ctx.save();
+        this.ctx.globalAlpha = this.alpha;
+        this.ctx.fillStyle = this.color;
+        this.ctx.beginPath();
+        this.ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        this.ctx.fill();
+        this.ctx.restore();
+    }
+}
+
+// Initialize particle system when DOM is ready
+let particleSystem;
+document.addEventListener('DOMContentLoaded', () => {
+    particleSystem = new ParticleSystem();
+});
+
+// ==========================================
+// MAIN APPLICATION CODE
+// ==========================================
+
 document.addEventListener('DOMContentLoaded', () => {
     init();
     setupMobileScrollColorTrigger();
