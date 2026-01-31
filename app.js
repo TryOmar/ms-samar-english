@@ -10,36 +10,83 @@ function setupMobileScrollColorTrigger() {
     const isMobile = window.innerWidth <= 768;
     if (!isMobile) return;
 
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('colored');
+    let lastScrollY = window.scrollY;
+    let lastScrollTime = Date.now();
+    let scrollVelocity = 0;
+
+    function updateCardColors() {
+        const cards = document.querySelectorAll('.resource-card');
+        const viewportTop = window.scrollY;
+        const viewportCenter = viewportTop + (window.innerHeight / 3);
+        
+        // Calculate scroll velocity (pixels per millisecond)
+        const currentTime = Date.now();
+        const timeDelta = currentTime - lastScrollTime;
+        const scrollDelta = Math.abs(viewportTop - lastScrollY);
+        scrollVelocity = timeDelta > 0 ? scrollDelta / timeDelta : 0;
+        
+        lastScrollY = viewportTop;
+        lastScrollTime = currentTime;
+        
+        let closestCard = null;
+        let closestDistance = Infinity;
+
+        // Find the card closest to the top third of viewport
+        cards.forEach(card => {
+            const rect = card.getBoundingClientRect();
+            const cardTop = rect.top + viewportTop;
+            const cardCenter = cardTop + (rect.height / 2);
+            const distance = Math.abs(cardCenter - viewportCenter);
+
+            if (rect.top < window.innerHeight && rect.bottom > 0) {
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestCard = card;
+                }
             }
         });
-    }, {
-        threshold: 0.1 // Trigger when 10% of card is visible
-    });
 
-    // Observe all cards once they're rendered
-    const observeCards = () => {
-        const cards = document.querySelectorAll('.resource-card');
-        cards.forEach(card => {
-            observer.observe(card);
-        });
-    };
+        // Remove colored class from all cards first
+        cards.forEach(card => card.classList.remove('colored'));
 
-    // Observe cards when they're first rendered
-    observeCards();
+        // Calculate transition duration based on scroll speed
+        // Fast scroll = short duration (100ms), slow scroll = longer duration (500ms)
+        const minDuration = 100;
+        const maxDuration = 500;
+        const velocityThreshold = 2; // pixels per ms
+        
+        let duration = maxDuration - (scrollVelocity / velocityThreshold) * (maxDuration - minDuration);
+        duration = Math.max(minDuration, Math.min(maxDuration, duration));
 
-    // Also re-observe when filters are applied
+        // Add colored class to the closest card and set dynamic transition
+        if (closestCard && closestDistance < 300) {
+            closestCard.style.setProperty('--transition-duration', `${duration}ms`);
+            // Apply colored class immediately - no delay
+            requestAnimationFrame(() => {
+                closestCard.classList.add('colored');
+            });
+        }
+    }
+
+    // Update on scroll
+    let scrollTimeout;
+    window.addEventListener('scroll', () => {
+        clearTimeout(scrollTimeout);
+        updateCardColors();
+        scrollTimeout = setTimeout(updateCardColors, 50);
+    }, { passive: true });
+
+    // Initial check
+    setTimeout(updateCardColors, 300);
+
+    // Re-check when filters are applied
     const originalRender = window.renderResources;
-    window.renderResources = function (items) {
-        originalRender(items);
-        // Small delay to ensure cards are added to DOM
-        setTimeout(() => {
-            observeCards();
-        }, 10);
-    };
+    if (originalRender) {
+        window.renderResources = function (items) {
+            originalRender(items);
+            setTimeout(updateCardColors, 300);
+        };
+    }
 }
 
 const SHEET_ID = '1sv3u28K_GZgOdbuWWKI9FGNw_V-HgY7fh7U7n2BSnG8';
