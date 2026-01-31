@@ -249,7 +249,8 @@ class TextParticleSystem {
         const isMobile = window.innerWidth <= 768;
         // Set canvas size based on viewport - extra wide on mobile to prevent cutoff
         this.canvas.width = isMobile ? window.innerWidth + 60 : Math.min(window.innerWidth - 40, 1200);
-        this.canvas.height = isMobile ? 240 : 300;
+        // Increased height to prevent text cutoff at top
+        this.canvas.height = isMobile ? 280 : 320;
     }
     
     createTextParticles() {
@@ -261,7 +262,8 @@ class TextParticleSystem {
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        // Use alphabetic baseline for more predictable positioning
+        ctx.textBaseline = 'alphabetic';
         
         if (isMobile) {
             // Mobile: 3 lines layout - larger and centered on screen
@@ -269,15 +271,16 @@ class TextParticleSystem {
             const fontSize2 = 36;
             const fontSize3 = 36;
             
-            const centerY = this.canvas.height / 2 - 30; // Move text up
-            const lineHeight = 65;
+            // Adjusted positioning with more top padding
+            const startY = 70; // More space from top for ascenders
+            const lineHeight = 60;
             // Center on actual screen width, slightly right
             const xOffset = window.innerWidth / 2 + 15;
             
             // Line 1: Ms. Samar's
             ctx.font = `700 ${fontSize1}px 'Playfair Display', Georgia, serif`;
             ctx.fillStyle = '#1a365d';
-            ctx.fillText(this.textLines[0], xOffset, centerY - lineHeight);
+            ctx.fillText(this.textLines[0], xOffset, startY);
             
             // Line 2: English Resource
             ctx.font = `600 ${fontSize2}px 'Playfair Display', Georgia, serif`;
@@ -288,7 +291,7 @@ class TextParticleSystem {
             gradient1.addColorStop(0, '#1a365d');
             gradient1.addColorStop(1, '#2c5282');
             ctx.fillStyle = gradient1;
-            ctx.fillText("English Resource", xOffset, centerY + 10);
+            ctx.fillText("English Resource", xOffset, startY + lineHeight);
             
             // Line 3: Library
             ctx.font = `600 ${fontSize3}px 'Playfair Display', Georgia, serif`;
@@ -299,16 +302,19 @@ class TextParticleSystem {
             gradient2.addColorStop(0, '#2c5282');
             gradient2.addColorStop(1, '#d69e2e');
             ctx.fillStyle = gradient2;
-            ctx.fillText("Library", xOffset, centerY + lineHeight + 10);
+            ctx.fillText("Library", xOffset, startY + lineHeight * 2);
         } else {
             // Desktop: 2 lines layout
             const fontSize1 = 72;
             const fontSize2 = 54;
             
+            // More top padding for ascenders
+            const startY = 100;
+            
             // Draw first line - bold serif
             ctx.font = `700 ${fontSize1}px 'Playfair Display', Georgia, serif`;
             ctx.fillStyle = '#1a365d';
-            ctx.fillText(this.textLines[0], this.canvas.width / 2, 110);
+            ctx.fillText(this.textLines[0], this.canvas.width / 2, startY);
             
             // Draw second line with gradient effect
             ctx.font = `600 ${fontSize2}px 'Playfair Display', Georgia, serif`;
@@ -321,7 +327,7 @@ class TextParticleSystem {
             gradient.addColorStop(0.5, '#2c5282');
             gradient.addColorStop(1, '#d69e2e');
             ctx.fillStyle = gradient;
-            ctx.fillText(this.textLines[1], this.canvas.width / 2, 200);
+            ctx.fillText(this.textLines[1], this.canvas.width / 2, startY + 100);
         }
         
         // Sample pixels from the text
@@ -331,9 +337,9 @@ class TextParticleSystem {
         // Clear canvas after sampling
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
-        // Determine the Y boundary for "Ms. Samar's" line (first line only gets shine effect)
-        // Increased to include full height of first line text
-        const firstLineMaxY = isMobile ? 75 : 145;
+        // Determine the Y boundary for "Ms. Samar's" line (first line only gets color shift effect)
+        // Mobile: startY=70, Desktop: startY=100 - add some padding below baseline for descenders
+        const firstLineMaxY = isMobile ? 85 : 115;
         
         // Create particles from text pixels
         for (let y = 0; y < this.canvas.height; y += this.gap) {
