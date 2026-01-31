@@ -2,7 +2,100 @@
 document.addEventListener('DOMContentLoaded', () => {
     init();
     setupMobileScrollColorTrigger();
+    setupScrollAnimations();
+    setupParallaxEffect();
 });
+
+// Parallax effect for background
+function setupParallaxEffect() {
+    const isMobile = window.innerWidth <= 768;
+    let ticking = false;
+    
+    window.addEventListener('scroll', () => {
+        if (!ticking) {
+            window.requestAnimationFrame(() => {
+                const scrolled = window.pageYOffset;
+                const header = document.querySelector('.main-header');
+                
+                if (header) {
+                    if (!isMobile) {
+                        // Desktop: parallax with fade
+                        header.style.transform = `translateY(${scrolled * 0.3}px)`;
+                        header.style.opacity = Math.max(0, 1 - scrolled / 400);
+                    } else {
+                        // Mobile: subtle fade only
+                        header.style.opacity = Math.max(0.3, 1 - scrolled / 500);
+                    }
+                }
+                ticking = false;
+            });
+            ticking = true;
+        }
+    }, { passive: true });
+}
+
+// Scroll animations for cards and elements
+function setupScrollAnimations() {
+    const isMobile = window.innerWidth <= 768;
+    
+    const observerOptions = {
+        threshold: isMobile ? 0.05 : 0.1,
+        rootMargin: isMobile ? '0px 0px -50px 0px' : '0px 0px -100px 0px'
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry, index) => {
+            if (entry.isIntersecting) {
+                // Add stagger delay for cards - faster on mobile
+                const staggerDelay = isMobile ? index * 30 : index * 50;
+                setTimeout(() => {
+                    entry.target.style.animationPlayState = 'running';
+                    entry.target.classList.add('animate-in');
+                    
+                    // Add subtle bounce effect on mobile
+                    if (isMobile) {
+                        entry.target.style.animation = 'mobileSlideIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards';
+                    }
+                }, staggerDelay);
+                observer.unobserve(entry.target);
+            }
+        });
+    }, observerOptions);
+
+    // Observe cards when they're added to the DOM
+    const observeNewCards = () => {
+        const cards = document.querySelectorAll('.resource-card:not(.animate-in)');
+        cards.forEach((card, idx) => {
+            card.style.animationPlayState = 'paused';
+            // Add stagger to initial cards on page load
+            if (isMobile) {
+                card.style.animationDelay = `${idx * 0.1}s`;
+            }
+            observer.observe(card);
+        });
+    };
+
+    // Animate filter chips with stagger
+    const animateFilterChips = () => {
+        const chips = document.querySelectorAll('.filter-chip');
+        chips.forEach((chip, idx) => {
+            chip.style.animationDelay = `${0.9 + idx * 0.05}s`;
+        });
+    };
+
+    // Initial observation
+    setTimeout(observeNewCards, 100);
+    setTimeout(animateFilterChips, 100);
+
+    // Re-observe when filters change
+    const originalRender = window.renderResources;
+    if (originalRender) {
+        window.renderResources = function(items) {
+            originalRender(items);
+            setTimeout(observeNewCards, 50);
+        };
+    }
+}
 
 // Mobile scroll trigger for card coloring
 function setupMobileScrollColorTrigger() {
