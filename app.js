@@ -4,6 +4,10 @@
 // ==========================================
 class ParticleSystem {
     constructor() {
+        // Skip entirely on mobile
+        this.isMobile = window.innerWidth <= 768;
+        if (this.isMobile) return;
+        
         this.canvas = document.getElementById('particleCanvas');
         this.ctx = this.canvas.getContext('2d', { alpha: true });
         this.particles = [];
@@ -205,6 +209,10 @@ class Particle {
 // ==========================================
 class TextParticleSystem {
     constructor() {
+        // Skip entirely on mobile - use HTML text instead
+        this.isMobile = window.innerWidth <= 768;
+        if (this.isMobile) return;
+        
         this.canvas = document.getElementById('textParticleCanvas');
         if (!this.canvas) return;
         
@@ -662,7 +670,7 @@ function setupMobileScrollColorTrigger() {
     function updateCardColors() {
         const cards = document.querySelectorAll('.resource-card');
         const viewportTop = window.scrollY;
-        const viewportCenter = viewportTop + (window.innerHeight / 3);
+        const viewportCenter = viewportTop + (window.innerHeight * 2 / 3);
         
         // Calculate scroll velocity (pixels per millisecond)
         const currentTime = Date.now();
