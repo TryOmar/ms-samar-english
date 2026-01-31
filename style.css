@@ -116,9 +116,15 @@ body {
 /* Text Particle Canvas */
 #textParticleCanvas {
     display: block;
-    margin: 0 auto 0 -30px;
+    margin: 0 auto;
     cursor: default;
     background: transparent;
+}
+
+@media (max-width: 768px) {
+    #textParticleCanvas {
+        margin: 0 auto 0 -30px;
+    }
 }
 
 .title {

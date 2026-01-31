@@ -5,17 +5,46 @@
 class ParticleSystem {
     constructor() {
         this.canvas = document.getElementById('particleCanvas');
-        this.ctx = this.canvas.getContext('2d');
+        this.ctx = this.canvas.getContext('2d', { alpha: true });
         this.particles = [];
         this.mouse = { x: null, y: null, radius: 80 };
-        // Responsive particle count - less on mobile
+        
+        // Performance detection
+        this.isLowPerformance = this.detectLowPerformance();
+        this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        
+        // Visibility state - pause when tab not visible
+        this.isVisible = !document.hidden;
+        
+        // Responsive particle count based on device capability
         const isMobile = window.innerWidth <= 768;
-        this.particleCount = isMobile ? 1200 : 4000;
+        if (this.prefersReducedMotion) {
+            this.particleCount = 0; // Disable particles for reduced motion preference
+        } else if (this.isLowPerformance) {
+            this.particleCount = isMobile ? 300 : 800;
+        } else {
+            this.particleCount = isMobile ? 600 : 2000;
+        }
+        
         this.colors = ['#1a365d', '#2c5282', '#d69e2e', '#38a169', '#718096'];
         
-        this.init();
-        this.animate();
-        this.setupEventListeners();
+        // Frame skipping for performance
+        this.frameCount = 0;
+        this.skipFrames = this.isLowPerformance ? 2 : 1; // Skip every 2nd frame on slow devices
+        
+        if (this.particleCount > 0) {
+            this.init();
+            this.animate();
+            this.setupEventListeners();
+        }
+    }
+    
+    detectLowPerformance() {
+        // Check for low-end device indicators
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        const hasLowMemory = navigator.deviceMemory && navigator.deviceMemory < 4;
+        const hasSlowCPU = navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4;
+        return (isMobile && (hasLowMemory || hasSlowCPU)) || hasLowMemory;
     }
     
     init() {
@@ -36,14 +65,30 @@ class ParticleSystem {
     }
     
     setupEventListeners() {
-        window.addEventListener('resize', () => {
-            this.resize();
-            this.createParticles();
+        // Visibility change - pause animation when tab not visible
+        document.addEventListener('visibilitychange', () => {
+            this.isVisible = !document.hidden;
         });
         
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            // Debounce resize
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                this.resize();
+                this.createParticles();
+            }, 250);
+        });
+        
+        // Throttled mouse move
+        let lastMouseMove = 0;
         window.addEventListener('mousemove', (e) => {
-            this.mouse.x = e.clientX;
-            this.mouse.y = e.clientY;
+            const now = Date.now();
+            if (now - lastMouseMove > 16) { // ~60fps throttle
+                this.mouse.x = e.clientX;
+                this.mouse.y = e.clientY;
+                lastMouseMove = now;
+            }
         });
         
         window.addEventListener('mouseout', () => {
@@ -66,11 +111,23 @@ class ParticleSystem {
     }
     
     animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        // Skip animation when tab not visible
+        if (!this.isVisible) {
+            requestAnimationFrame(() => this.animate());
+            return;
+        }
         
-        for (let particle of this.particles) {
-            particle.update();
-            particle.draw();
+        this.frameCount++;
+        
+        // Skip frames on low performance devices
+        if (this.frameCount % this.skipFrames === 0) {
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            
+            const len = this.particles.length;
+            for (let i = 0; i < len; i++) {
+                this.particles[i].update();
+                this.particles[i].draw();
+            }
         }
         
         requestAnimationFrame(() => this.animate());
@@ -88,15 +145,13 @@ class Particle {
         this.baseX = this.x;
         this.baseY = this.y;
         
-        this.size = Math.random() * 1.5 + 0.5; // Very small particles (0.5 - 2px)
-        this.density = Math.random() * 30 + 10; // How strongly it reacts to mouse
+        this.size = Math.random() * 1.5 + 0.5;
+        this.density = Math.random() * 30 + 10;
         
         this.color = system.colors[Math.floor(Math.random() * system.colors.length)];
         this.alpha = Math.random() * 0.5 + 0.3;
         
-        // Subtle floating motion
-        this.vx = (Math.random() - 0.5) * 0.3;
-        this.vy = (Math.random() - 0.5) * 0.3;
+        // Simplified floating motion for performance
         this.angle = Math.random() * Math.PI * 2;
         this.angleSpeed = Math.random() * 0.01 + 0.005;
         this.floatRadius = Math.random() * 2 + 1;
@@ -105,49 +160,43 @@ class Particle {
     update() {
         const mouse = this.system.mouse;
         
-        // Subtle floating animation
+        // Simplified floating animation
         this.angle += this.angleSpeed;
         const floatX = Math.cos(this.angle) * this.floatRadius;
         const floatY = Math.sin(this.angle) * this.floatRadius;
         
-        // Target position with floating
         const targetX = this.baseX + floatX;
         const targetY = this.baseY + floatY;
         
-        // Mouse interaction - particles flee from cursor
-        if (mouse.x !== null && mouse.y !== null) {
+        if (mouse.x !== null) {
             const dx = mouse.x - this.x;
             const dy = mouse.y - this.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
+            const distSq = dx * dx + dy * dy; // Avoid sqrt when possible
+            const radiusSq = mouse.radius * mouse.radius;
             
-            if (distance < mouse.radius && distance > 0) {
-                // Smooth cubic falloff for softer edge
-                const force = Math.pow((mouse.radius - distance) / mouse.radius, 2);
-                const angle = Math.atan2(dy, dx);
+            if (distSq < radiusSq) {
+                const distance = Math.sqrt(distSq);
+                const force = (mouse.radius - distance) / mouse.radius;
+                const forceSq = force * force;
                 
-                // Push particle away from mouse
-                this.x -= Math.cos(angle) * force * this.density * 2;
-                this.y -= Math.sin(angle) * force * this.density * 2;
+                this.x -= (dx / distance) * forceSq * this.density * 2;
+                this.y -= (dy / distance) * forceSq * this.density * 2;
             }
             
-            // Always return towards base
             this.x += (targetX - this.x) * 0.02;
             this.y += (targetY - this.y) * 0.02;
         } else {
-            // No mouse - gentle floating only
             this.x += (targetX - this.x) * 0.05;
             this.y += (targetY - this.y) * 0.05;
         }
     }
     
     draw() {
-        this.ctx.save();
         this.ctx.globalAlpha = this.alpha;
         this.ctx.fillStyle = this.color;
         this.ctx.beginPath();
         this.ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
         this.ctx.fill();
-        this.ctx.restore();
     }
 }
 
@@ -159,16 +208,34 @@ class TextParticleSystem {
         this.canvas = document.getElementById('textParticleCanvas');
         if (!this.canvas) return;
         
-        this.ctx = this.canvas.getContext('2d');
+        this.ctx = this.canvas.getContext('2d', { alpha: true });
         this.particles = [];
-        // Random radius between 55 and 80
         this.mouse = { x: null, y: null, radius: Math.random() * 25 + 55 };
+        
+        // Performance settings
+        this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.isLowPerformance = this.detectLowPerformance();
+        
+        // Visibility state - pause when tab not visible
+        this.isVisible = !document.hidden;
         
         // Text settings
         this.textLines = ["Ms. Samar's", "English Resource Library"];
-        this.gap = 2; // Smaller gap for cleaner text
+        // Increase gap on low performance devices for fewer particles
+        this.gap = this.isLowPerformance ? 3 : 2;
+        
+        // Frame management
+        this.frameCount = 0;
+        this.skipFrames = this.isLowPerformance ? 2 : 1;
         
         this.init();
+    }
+    
+    detectLowPerformance() {
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        const hasLowMemory = navigator.deviceMemory && navigator.deviceMemory < 4;
+        const hasSlowCPU = navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4;
+        return (isMobile && (hasLowMemory || hasSlowCPU)) || hasLowMemory;
     }
     
     init() {
@@ -290,15 +357,30 @@ class TextParticleSystem {
     }
     
     setupEventListeners() {
-        window.addEventListener('resize', () => {
-            this.setupCanvas();
-            this.createTextParticles();
+        // Visibility change - pause animation when tab not visible
+        document.addEventListener('visibilitychange', () => {
+            this.isVisible = !document.hidden;
         });
         
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                this.setupCanvas();
+                this.createTextParticles();
+            }, 250);
+        });
+        
+        // Throttled mouse tracking
+        let lastMove = 0;
         this.canvas.addEventListener('mousemove', (e) => {
-            const rect = this.canvas.getBoundingClientRect();
-            this.mouse.x = e.clientX - rect.left;
-            this.mouse.y = e.clientY - rect.top;
+            const now = Date.now();
+            if (now - lastMove > 16) {
+                const rect = this.canvas.getBoundingClientRect();
+                this.mouse.x = e.clientX - rect.left;
+                this.mouse.y = e.clientY - rect.top;
+                lastMove = now;
+            }
         });
         
         this.canvas.addEventListener('mouseleave', () => {
@@ -321,11 +403,23 @@ class TextParticleSystem {
     }
     
     animate() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        // Skip animation when tab not visible
+        if (!this.isVisible) {
+            requestAnimationFrame(() => this.animate());
+            return;
+        }
         
-        for (let particle of this.particles) {
-            particle.update();
-            particle.draw();
+        this.frameCount++;
+        
+        // Skip frames on low performance devices
+        if (this.frameCount % this.skipFrames === 0) {
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            
+            const len = this.particles.length;
+            for (let i = 0; i < len; i++) {
+                this.particles[i].update();
+                this.particles[i].draw();
+            }
         }
         
         requestAnimationFrame(() => this.animate());
@@ -336,6 +430,7 @@ class TextParticle {
     constructor(x, y, color, system, isFirstLine = false) {
         this.system = system;
         this.ctx = system.ctx;
+        this.isLowPerformance = system.isLowPerformance;
         
         this.baseX = x;
         this.baseY = y;
@@ -417,34 +512,17 @@ class TextParticle {
         this.ctx.save();
         
         if (this.isFirstLine && this.glowIntensity > 0.01) {
-            // Shine/glow effect for Ms. Samar's - elegant blue glow
-            const glowSize = this.baseSize + this.glowIntensity * 2.5;
-            
-            // Multi-layer glow for richer effect
-            // Outer soft glow
-            this.ctx.shadowColor = '#4299e1';
-            this.ctx.shadowBlur = 15 * this.glowIntensity;
-            
-            // Color shift towards bright blue when glowing (navy #1a365d -> blue #4299e1)
+            // Color shift effect for Ms. Samar's - dark blue to blue transition
+            // Color shift: navy #1a365d (26, 54, 93) -> blue #4299e1 (66, 153, 225)
             const r = 26 + (66 - 26) * this.glowIntensity;
             const g = 54 + (153 - 54) * this.glowIntensity;
             const b = 93 + (225 - 93) * this.glowIntensity;
             this.ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-            
             this.ctx.beginPath();
-            this.ctx.arc(this.x, this.y, glowSize, 0, Math.PI * 2);
+            this.ctx.arc(this.x, this.y, this.baseSize, 0, Math.PI * 2);
             this.ctx.fill();
-            
-            // Inner bright core for sparkle
-            if (this.glowIntensity > 0.3) {
-                this.ctx.shadowBlur = 0;
-                this.ctx.fillStyle = `rgba(255, 255, 255, ${this.glowIntensity * 0.6})`;
-                this.ctx.beginPath();
-                this.ctx.arc(this.x, this.y, this.baseSize * 0.6, 0, Math.PI * 2);
-                this.ctx.fill();
-            }
         } else {
-            // Normal drawing
+            // Normal drawing - no save/restore needed for simple fill
             this.ctx.fillStyle = this.color;
             this.ctx.beginPath();
             this.ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
