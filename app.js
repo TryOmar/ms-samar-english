@@ -110,34 +110,31 @@ class Particle {
         const floatX = Math.cos(this.angle) * this.floatRadius;
         const floatY = Math.sin(this.angle) * this.floatRadius;
         
+        // Target position with floating
+        const targetX = this.baseX + floatX;
+        const targetY = this.baseY + floatY;
+        
         // Mouse interaction - particles flee from cursor
         if (mouse.x !== null && mouse.y !== null) {
             const dx = mouse.x - this.x;
             const dy = mouse.y - this.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
             
-            if (distance < mouse.radius) {
-                const force = (mouse.radius - distance) / mouse.radius;
-                const forceDirectionX = dx / distance;
-                const forceDirectionY = dy / distance;
+            if (distance < mouse.radius && distance > 0) {
+                // Smooth cubic falloff for softer edge
+                const force = Math.pow((mouse.radius - distance) / mouse.radius, 2);
+                const angle = Math.atan2(dy, dx);
                 
                 // Push particle away from mouse
-                const moveX = forceDirectionX * force * this.density;
-                const moveY = forceDirectionY * force * this.density;
-                
-                this.x -= moveX;
-                this.y -= moveY;
-            } else {
-                // Smoothly return to base position with floating
-                const targetX = this.baseX + floatX;
-                const targetY = this.baseY + floatY;
-                this.x += (targetX - this.x) * 0.03;
-                this.y += (targetY - this.y) * 0.03;
+                this.x -= Math.cos(angle) * force * this.density * 2;
+                this.y -= Math.sin(angle) * force * this.density * 2;
             }
+            
+            // Always return towards base
+            this.x += (targetX - this.x) * 0.02;
+            this.y += (targetY - this.y) * 0.02;
         } else {
             // No mouse - gentle floating only
-            const targetX = this.baseX + floatX;
-            const targetY = this.baseY + floatY;
             this.x += (targetX - this.x) * 0.05;
             this.y += (targetY - this.y) * 0.05;
         }
@@ -154,10 +151,316 @@ class Particle {
     }
 }
 
-// Initialize particle system when DOM is ready
+// ==========================================
+// TEXT PARTICLE SYSTEM - Particles form text
+// ==========================================
+class TextParticleSystem {
+    constructor() {
+        this.canvas = document.getElementById('textParticleCanvas');
+        if (!this.canvas) return;
+        
+        this.ctx = this.canvas.getContext('2d');
+        this.particles = [];
+        // Random radius between 55 and 80
+        this.mouse = { x: null, y: null, radius: Math.random() * 25 + 55 };
+        
+        // Text settings
+        this.textLines = ["Ms. Samar's", "English Resource Library"];
+        this.gap = 2; // Smaller gap for cleaner text
+        
+        this.init();
+    }
+    
+    init() {
+        this.setupCanvas();
+        this.createTextParticles();
+        this.setupEventListeners();
+        this.animate();
+    }
+    
+    setupCanvas() {
+        const isMobile = window.innerWidth <= 768;
+        // Set canvas size based on viewport - extra wide on mobile to prevent cutoff
+        this.canvas.width = isMobile ? window.innerWidth + 60 : Math.min(window.innerWidth - 40, 1200);
+        this.canvas.height = isMobile ? 240 : 300;
+    }
+    
+    createTextParticles() {
+        this.particles = [];
+        const ctx = this.ctx;
+        const isMobile = window.innerWidth <= 768;
+        
+        // Clear and draw text to sample pixels
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        
+        if (isMobile) {
+            // Mobile: 3 lines layout - larger and centered on screen
+            const fontSize1 = 52;
+            const fontSize2 = 36;
+            const fontSize3 = 36;
+            
+            const centerY = this.canvas.height / 2 - 30; // Move text up
+            const lineHeight = 65;
+            // Center on actual screen width, slightly right
+            const xOffset = window.innerWidth / 2 + 15;
+            
+            // Line 1: Ms. Samar's
+            ctx.font = `700 ${fontSize1}px 'Playfair Display', Georgia, serif`;
+            ctx.fillStyle = '#1a365d';
+            ctx.fillText(this.textLines[0], xOffset, centerY - lineHeight);
+            
+            // Line 2: English Resource
+            ctx.font = `600 ${fontSize2}px 'Playfair Display', Georgia, serif`;
+            const gradient1 = ctx.createLinearGradient(
+                xOffset - 150, 0,
+                xOffset + 150, 0
+            );
+            gradient1.addColorStop(0, '#1a365d');
+            gradient1.addColorStop(1, '#2c5282');
+            ctx.fillStyle = gradient1;
+            ctx.fillText("English Resource", xOffset, centerY + 10);
+            
+            // Line 3: Library
+            ctx.font = `600 ${fontSize3}px 'Playfair Display', Georgia, serif`;
+            const gradient2 = ctx.createLinearGradient(
+                xOffset - 80, 0,
+                xOffset + 80, 0
+            );
+            gradient2.addColorStop(0, '#2c5282');
+            gradient2.addColorStop(1, '#d69e2e');
+            ctx.fillStyle = gradient2;
+            ctx.fillText("Library", xOffset, centerY + lineHeight + 10);
+        } else {
+            // Desktop: 2 lines layout
+            const fontSize1 = 72;
+            const fontSize2 = 54;
+            
+            // Draw first line - bold serif
+            ctx.font = `700 ${fontSize1}px 'Playfair Display', Georgia, serif`;
+            ctx.fillStyle = '#1a365d';
+            ctx.fillText(this.textLines[0], this.canvas.width / 2, 110);
+            
+            // Draw second line with gradient effect
+            ctx.font = `600 ${fontSize2}px 'Playfair Display', Georgia, serif`;
+            const textWidth = ctx.measureText(this.textLines[1]).width;
+            const gradient = ctx.createLinearGradient(
+                (this.canvas.width - textWidth) / 2, 0,
+                (this.canvas.width + textWidth) / 2, 0
+            );
+            gradient.addColorStop(0, '#1a365d');
+            gradient.addColorStop(0.5, '#2c5282');
+            gradient.addColorStop(1, '#d69e2e');
+            ctx.fillStyle = gradient;
+            ctx.fillText(this.textLines[1], this.canvas.width / 2, 200);
+        }
+        
+        // Sample pixels from the text
+        const imageData = ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+        const data = imageData.data;
+        
+        // Clear canvas after sampling
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        // Determine the Y boundary for "Ms. Samar's" line (first line only gets shine effect)
+        // Increased to include full height of first line text
+        const firstLineMaxY = isMobile ? 75 : 145;
+        
+        // Create particles from text pixels
+        for (let y = 0; y < this.canvas.height; y += this.gap) {
+            for (let x = 0; x < this.canvas.width; x += this.gap) {
+                const index = (y * this.canvas.width + x) * 4;
+                const alpha = data[index + 3];
+                
+                if (alpha > 128) {
+                    const r = data[index];
+                    const g = data[index + 1];
+                    const b = data[index + 2];
+                    const color = `rgb(${r}, ${g}, ${b})`;
+                    
+                    // Determine if this particle is from "Ms. Samar's" (first line)
+                    const isFirstLine = y < firstLineMaxY;
+                    
+                    this.particles.push(new TextParticle(x, y, color, this, isFirstLine));
+                }
+            }
+        }
+    }
+    
+    setupEventListeners() {
+        window.addEventListener('resize', () => {
+            this.setupCanvas();
+            this.createTextParticles();
+        });
+        
+        this.canvas.addEventListener('mousemove', (e) => {
+            const rect = this.canvas.getBoundingClientRect();
+            this.mouse.x = e.clientX - rect.left;
+            this.mouse.y = e.clientY - rect.top;
+        });
+        
+        this.canvas.addEventListener('mouseleave', () => {
+            this.mouse.x = null;
+            this.mouse.y = null;
+        });
+        
+        // Touch support
+        this.canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = this.canvas.getBoundingClientRect();
+            this.mouse.x = e.touches[0].clientX - rect.left;
+            this.mouse.y = e.touches[0].clientY - rect.top;
+        }, { passive: false });
+        
+        this.canvas.addEventListener('touchend', () => {
+            this.mouse.x = null;
+            this.mouse.y = null;
+        });
+    }
+    
+    animate() {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        for (let particle of this.particles) {
+            particle.update();
+            particle.draw();
+        }
+        
+        requestAnimationFrame(() => this.animate());
+    }
+}
+
+class TextParticle {
+    constructor(x, y, color, system, isFirstLine = false) {
+        this.system = system;
+        this.ctx = system.ctx;
+        
+        this.baseX = x;
+        this.baseY = y;
+        this.x = x;
+        this.y = y;
+        
+        this.color = color;
+        this.originalColor = color;
+        this.size = 1.2;
+        this.baseSize = 1.2;
+        // Much wider range of density for varied scatter distances
+        this.density = Math.random() * 25 + 5;
+        // Individual radius modifier so particles react at different distances
+        this.radiusMod = Math.random() * 0.6 + 0.7; // 0.7 to 1.3
+        // Random return speed for organic feel
+        this.returnSpeed = Math.random() * 0.06 + 0.05;
+        
+        // Is this particle from "Ms. Samar's" line?
+        this.isFirstLine = isFirstLine;
+        
+        // Shine effect properties for first line
+        this.glowIntensity = 0;
+        this.targetGlow = 0;
+    }
+    
+    update() {
+        const mouse = this.system.mouse;
+        
+        if (mouse.x !== null && mouse.y !== null) {
+            const dx = mouse.x - this.x;
+            const dy = mouse.y - this.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            // Each particle has its own effective radius
+            const effectiveRadius = mouse.radius * this.radiusMod;
+            
+            if (this.isFirstLine) {
+                // Ms. Samar's line: Shine/glow effect instead of scattering
+                if (distance < effectiveRadius * 1.5 && distance > 0) {
+                    // Calculate glow based on proximity
+                    this.targetGlow = Math.pow((effectiveRadius * 1.5 - distance) / (effectiveRadius * 1.5), 2);
+                } else {
+                    this.targetGlow = 0;
+                }
+                
+                // Smooth glow transition
+                this.glowIntensity += (this.targetGlow - this.glowIntensity) * 0.15;
+                
+                // Slight wave effect - particles gently move when mouse is near
+                if (distance < effectiveRadius * 1.2) {
+                    const wave = Math.sin(Date.now() * 0.005 + this.baseX * 0.05) * 2 * this.glowIntensity;
+                    this.x = this.baseX + wave;
+                    this.y = this.baseY + Math.cos(Date.now() * 0.004 + this.baseY * 0.05) * 1.5 * this.glowIntensity;
+                } else {
+                    this.x += (this.baseX - this.x) * 0.1;
+                    this.y += (this.baseY - this.y) * 0.1;
+                }
+            } else {
+                // English Resource / Library: Scatter effect
+                if (distance < effectiveRadius && distance > 0) {
+                    const force = Math.pow((effectiveRadius - distance) / effectiveRadius, 2);
+                    const angle = Math.atan2(dy, dx);
+                    
+                    this.x -= Math.cos(angle) * force * this.density * 1.5;
+                    this.y -= Math.sin(angle) * force * this.density * 1.5;
+                }
+                
+                this.x += (this.baseX - this.x) * this.returnSpeed;
+                this.y += (this.baseY - this.y) * this.returnSpeed;
+            }
+        } else {
+            // No mouse - return to base
+            this.x += (this.baseX - this.x) * 0.1;
+            this.y += (this.baseY - this.y) * 0.1;
+            this.glowIntensity += (0 - this.glowIntensity) * 0.1;
+        }
+    }
+    
+    draw() {
+        this.ctx.save();
+        
+        if (this.isFirstLine && this.glowIntensity > 0.01) {
+            // Shine/glow effect for Ms. Samar's - elegant blue glow
+            const glowSize = this.baseSize + this.glowIntensity * 2.5;
+            
+            // Multi-layer glow for richer effect
+            // Outer soft glow
+            this.ctx.shadowColor = '#4299e1';
+            this.ctx.shadowBlur = 15 * this.glowIntensity;
+            
+            // Color shift towards bright blue when glowing (navy #1a365d -> blue #4299e1)
+            const r = 26 + (66 - 26) * this.glowIntensity;
+            const g = 54 + (153 - 54) * this.glowIntensity;
+            const b = 93 + (225 - 93) * this.glowIntensity;
+            this.ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+            
+            this.ctx.beginPath();
+            this.ctx.arc(this.x, this.y, glowSize, 0, Math.PI * 2);
+            this.ctx.fill();
+            
+            // Inner bright core for sparkle
+            if (this.glowIntensity > 0.3) {
+                this.ctx.shadowBlur = 0;
+                this.ctx.fillStyle = `rgba(255, 255, 255, ${this.glowIntensity * 0.6})`;
+                this.ctx.beginPath();
+                this.ctx.arc(this.x, this.y, this.baseSize * 0.6, 0, Math.PI * 2);
+                this.ctx.fill();
+            }
+        } else {
+            // Normal drawing
+            this.ctx.fillStyle = this.color;
+            this.ctx.beginPath();
+            this.ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            this.ctx.fill();
+        }
+        
+        this.ctx.restore();
+    }
+}
+
+// Initialize particle systems when DOM is ready
 let particleSystem;
+let textParticleSystem;
 document.addEventListener('DOMContentLoaded', () => {
     particleSystem = new ParticleSystem();
+    textParticleSystem = new TextParticleSystem();
 });
 
 // ==========================================
@@ -794,11 +1097,13 @@ function getCategoryIcon(categoryString) {
 
 function showError(error) {
     const grid = document.getElementById('resourceGrid');
-    grid.innerHTML = `
-        <div class="loading-state">
-            <p style="color: #e53e3e;">Unable to load resources. Please try again later.</p>
-            <p style="font-size: 0.8rem; margin-top: 0.5rem;">${error.message}</p>
-        </div>
-    `;
+    if (grid) {
+        grid.innerHTML = `
+            <div class="loading-state">
+                <p style="color: #e53e3e;">Unable to load resources. Please try again later.</p>
+                <p style="font-size: 0.8rem; margin-top: 0.5rem;">${error.message}</p>
+            </div>
+        `;
+    }
     console.error(error);
 }
