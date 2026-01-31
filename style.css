@@ -60,19 +60,27 @@
     z-index: 0;
 }
 
-/* Hide particles on mobile for performance */
-@media (max-width: 768px) {
+/* Hide particles on mobile/touch devices for performance */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
     #particleCanvas,
     #textParticleCanvas {
         display: none !important;
+        visibility: hidden !important;
     }
 }
 
-/* Mobile fallback title */
+/* Mobile fallback title - hidden by default */
 .mobile-title {
     display: none;
     text-align: center;
     margin-bottom: 1rem;
+}
+
+/* Show mobile title on mobile/touch devices */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .mobile-title {
+        display: block !important;
+    }
 }
 
 .mobile-title h1 {
@@ -104,12 +112,6 @@
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-}
-
-@media (max-width: 768px) {
-    .mobile-title {
-        display: block;
-    }
 }
 
 .app-container {

@@ -1,11 +1,23 @@
 
 // ==========================================
+// MOBILE DETECTION
+// ==========================================
+function isMobileDevice() {
+    // Check multiple signals for mobile detection
+    const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    const userAgent = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const smallScreen = window.innerWidth <= 768;
+    // Consider it mobile if touch + small screen, or if user agent matches mobile
+    return (hasTouch && smallScreen) || userAgent;
+}
+
+// ==========================================
 // PARTICLE SYSTEM - Interactive Background
 // ==========================================
 class ParticleSystem {
     constructor() {
         // Skip entirely on mobile
-        this.isMobile = window.innerWidth <= 768;
+        this.isMobile = isMobileDevice();
         if (this.isMobile) return;
         
         this.canvas = document.getElementById('particleCanvas');
@@ -210,7 +222,7 @@ class Particle {
 class TextParticleSystem {
     constructor() {
         // Skip entirely on mobile - use HTML text instead
-        this.isMobile = window.innerWidth <= 768;
+        this.isMobile = isMobileDevice();
         if (this.isMobile) return;
         
         this.canvas = document.getElementById('textParticleCanvas');
