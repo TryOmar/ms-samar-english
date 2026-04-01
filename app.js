@@ -1037,10 +1037,7 @@ function renderResources(items) {
             // Need to append first to querySelector
             grid.appendChild(card);
 
-            // Now handle the image logic (Color Extraction)
-            // We use unavatar.io because it supports CORS, which allows ColorThief to work.
             const domain = new URL(link).hostname;
-            // Create image element programmatically to ensure we catch onload event correctly
             const img = new Image();
             img.crossOrigin = "Anonymous";
             img.className = "resource-favicon";
@@ -1050,16 +1047,14 @@ function renderResources(items) {
                 try {
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
-                    // Use natural dimensions to get accurate pixel data
-                    canvas.width = img.naturalWidth || 50;
-                    canvas.height = img.naturalHeight || 50;
+                    canvas.width = img.naturalWidth || 64;
+                    canvas.height = img.naturalHeight || 64;
                     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
                     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                     const data = imageData.data;
 
-                    const colorCount = {};
-                    let totalBrightness = 0;
+                    const colorBuckets = {};
                     let pixelCount = 0;
 
                     for (let i = 0; i < data.length; i += 4) {
@@ -1068,73 +1063,58 @@ function renderResources(items) {
                         const b = data[i + 2];
                         const alpha = data[i + 3];
 
-                        if (alpha < 128) continue; // skip transparent pixels
+                        if (alpha < 150) continue; // Ignore transparent pixels
+                        
+                        // Ignore near-white and near-black pixels to get better brand colors
+                        const brightness = (r * 0.299 + g * 0.587 + b * 0.114);
+                        if (brightness > 240 || brightness < 20) continue;
 
-                        // Ignore strictly white/near-white backgrounds
-                        if (r > 245 && g > 245 && b > 245) continue;
+                        const hsl = rgbToHsl(r, g, b);
+                        // Filter for vibrant colors (Saturation > 20)
+                        if (hsl[1] < 20) continue;
 
-                        // For brightness calc
-                        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-                        totalBrightness += brightness;
+                        // Bucket by hue to find the most representative color
+                        const hueBucket = Math.floor(hsl[0] / 5) * 5;
+                        if (!colorBuckets[hueBucket]) {
+                            colorBuckets[hueBucket] = { count: 0, r, g, b, h: hsl[0] };
+                        }
+                        colorBuckets[hueBucket].count++;
                         pixelCount++;
-
-                        const key = `${r},${g},${b}`;
-                        colorCount[key] = (colorCount[key] || 0) + 1;
                     }
 
-                    // Smart Background Logic (Light/Dark Icon)
-                    const avgBrightness = pixelCount > 0 ? totalBrightness / pixelCount : 255;
-                    const iconWrapper = card.querySelector('.resource-icon-wrapper');
-                    if (iconWrapper) {
-                        if (avgBrightness > 200) {
-                            // Very light icon -> needs dark background
-                            iconWrapper.classList.add('bg-dark');
-                        } else {
-                            // Default clean white/light background
-                            iconWrapper.classList.remove('bg-dark');
-                            iconWrapper.classList.add('bg-light');
-                        }
-                    }
-
-                    // Sort to find dominant color
-                    const sortedColors = Object.entries(colorCount).sort((a, b) => b[1] - a[1]);
-
-                    if (sortedColors.length > 0) {
-                        const dominantColorKey = sortedColors[0][0]; // "r,g,b"
-                        const [r, g, b] = dominantColorKey.split(',').map(Number);
-
-                        const hsl = rgbToHsl(r, g, b); // [h, s, l]
-
-                        // CHECK: If saturation is very low, it's black/gray/white.
-                        // We don't want "Red" (Hue 0) or muddy colors. 
-                        // Fallback to our nice Navy Blue (215) if it's achromatic.
-                        if (hsl[1] < 15) {
-                            card.style.setProperty('--brand-hue', 215);
-                        } else {
-                            card.style.setProperty('--brand-hue', hsl[0]);
-                        }
+                    if (pixelCount > 0) {
+                        const sortedBuckets = Object.values(colorBuckets).sort((a, b) => b.count - a.count);
+                        const bestBucket = sortedBuckets[0];
+                        card.style.setProperty('--brand-hue', bestBucket.h);
+                    } else {
+                        // Fallback to text hash if no vibrant color found
+                        card.style.setProperty('--brand-hue', getDomainHue(domain));
                     }
                 } catch (e) {
-                    console.warn('Color extract failed', e);
+                    card.style.setProperty('--brand-hue', getDomainHue(domain));
                 }
             };
 
             img.onerror = function () {
-                // Return to category icon if fetch fails
-                const wrapper = card.querySelector('.resource-icon-wrapper');
-                if (wrapper) wrapper.innerHTML = getCategoryIcon(item.category);
-                // Keep the hash-based color fallback
+                // If unavatar fails, try Google's favicon service as a simple fallback
+                if (!img.src.includes('google.com')) {
+                    img.src = `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
+                } else {
+                    const wrapper = card.querySelector('.resource-icon-wrapper');
+                    if (wrapper) wrapper.innerHTML = getCategoryIcon(item.category);
+                    card.style.setProperty('--brand-hue', getDomainHue(domain));
+                }
             };
 
             img.src = `https://unavatar.io/${domain}?fallback=false`;
 
-            // Insert into the wrapper
             const wrapper = card.querySelector('.resource-icon-wrapper');
             if (wrapper) {
                 wrapper.innerHTML = '';
                 wrapper.appendChild(img);
             }
         } else {
+            card.style.setProperty('--brand-hue', getDomainHue(item.category || item.name));
             grid.appendChild(card);
         }
     });

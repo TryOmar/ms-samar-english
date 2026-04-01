@@ -352,22 +352,22 @@ body {
 .resource-card {
     --brand-hue: 215;
     /* Default Navy/Blue hue */
-    --card-bg-color: #ffffff;
-    --card-border-color: rgba(0, 0, 0, 0.04);
-    --card-top-border: 4px solid hsl(var(--brand-hue), 70%, 90%);
-    --transition-duration: 300ms;
-    /* Dynamic duration set by JS based on scroll speed */
+    --card-bg-color: hsl(var(--brand-hue), 35%, 98.5%);
+    --card-border-color: hsla(var(--brand-hue), 20%, 40%, 0.12);
+    --card-accent-glow: hsla(var(--brand-hue), 60%, 50%, 0.08);
+    --transition-duration: 350ms;
 
     background: var(--card-bg-color);
     border-radius: var(--border-radius);
-    padding: 2.5rem;
-    box-shadow: var(--shadow-sm);
-    transition: all var(--transition-duration) cubic-bezier(0.4, 0, 0.2, 1), 
-                background-color var(--transition-duration) ease-out,
-                border-color var(--transition-duration) ease-out,
-                box-shadow var(--transition-duration) ease-out;
+    padding: 2.2rem;
+    box-shadow: 0 4px 10px -2px hsla(var(--brand-hue), 20%, 20%, 0.03),
+                0 0 0 1px var(--card-border-color);
+    transition: all var(--transition-duration) cubic-bezier(0.4, 0, 0.2, 1);
+    
+    /* The "Coat" - a side accent that feels like a spine/edge */
     border: 1px solid var(--card-border-color);
-    border-top: var(--card-top-border);
+    border-left: 6px solid hsl(var(--brand-hue), 50%, 88%);
+    
     display: flex;
     flex-direction: column;
     position: relative;
@@ -388,19 +388,30 @@ body {
     }
 }
 
+/* Subtle background pattern for the "coat" */
 .resource-card::before {
-    display: none;
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle, hsla(var(--brand-hue), 60%, 50%, 0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    transition: opacity var(--transition-duration) ease;
 }
 
 /* Hover & Active State - Full Color Flood */
 .resource-card:hover,
 .resource-card.colored {
-    transform: translateY(-8px);
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-    /* Tint the background with the brand color */
-    --card-bg-color: hsl(var(--brand-hue), 100%, 98%);
-    --card-border-color: hsl(var(--brand-hue), 80%, 85%);
-    border-top-color: hsl(var(--brand-hue), 70%, 50%);
+    transform: translateY(-10px) scale(1.02);
+    box-shadow: 0 25px 50px -12px hsla(var(--brand-hue), 35%, 15%, 0.12), 
+                0 0 0 1px hsla(var(--brand-hue), 50%, 50%, 0.15);
+    
+    --card-bg-color: hsl(var(--brand-hue), 55%, 98%);
+    border-left-color: hsl(var(--brand-hue), 60%, 50%);
+    background: linear-gradient(165deg, hsl(var(--brand-hue), 65%, 99%) 0%, #ffffff 100%);
 }
 
 .resource-meta {
@@ -411,6 +422,8 @@ body {
     gap: 0.3rem;
     margin-top: 1.5rem;
     width: 100%;
+    position: relative;
+    z-index: 2;
 }
 
 .resource-category {
@@ -421,108 +434,119 @@ body {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    background: #f3f4f6;
-    /* Neutral Gray */
+    background: hsla(var(--brand-hue), 10%, 90%, 0.5);
     color: #6b7280;
-    /* Neutral Text */
-    border: 1px solid transparent;
-    transition: background-color var(--transition-duration, 300ms) ease-out,
-                color var(--transition-duration, 300ms) ease-out,
-                border-color var(--transition-duration, 300ms) ease-out;
+    border: 1px solid hsla(var(--brand-hue), 20%, 50%, 0.1);
+    transition: all var(--transition-duration) ease;
 }
 
-/* Pricing Modifiers - initially neutral too */
+/* Pricing Modifiers */
 .pricing-free,
 .pricing-partial,
 .pricing-paid {
-    background: #f3f4f6;
-    color: #6b7280;
-    border: 1px solid transparent;
+    background: hsla(var(--brand-hue), 10%, 95%, 0.8);
 }
 
 /* Hover/Active States */
 .resource-card:hover .resource-category,
 .resource-card.colored .resource-category {
-    background: hsl(var(--brand-hue), 85%, 92%);
-    color: hsl(var(--brand-hue), 70%, 35%);
-    border-color: hsl(var(--brand-hue), 70%, 80%);
+    background: hsl(var(--brand-hue), 85%, 94%);
+    color: hsl(var(--brand-hue), 70%, 30%);
+    border-color: hsl(var(--brand-hue), 70%, 85%);
 }
 
 /* Specific pricing colors on hover */
 .resource-card:hover .resource-category.pricing-free,
 .resource-card.colored .resource-category.pricing-free {
-    background: rgba(56, 161, 105, 0.15);
+    background: rgba(56, 161, 105, 0.1);
     color: #2f855a;
-    border-color: rgba(56, 161, 105, 0.3);
+    border-color: rgba(56, 161, 105, 0.2);
 }
 
 .resource-card:hover .resource-category.pricing-partial,
 .resource-card.colored .resource-category.pricing-partial {
-    background: rgba(49, 130, 206, 0.15);
+    background: rgba(49, 130, 206, 0.1);
     color: #2c5282;
-    border-color: rgba(49, 130, 206, 0.3);
+    border-color: rgba(49, 130, 206, 0.2);
 }
 
 .resource-card:hover .resource-category.pricing-paid,
 .resource-card.colored .resource-category.pricing-paid {
-    background: rgba(214, 158, 46, 0.15);
+    background: rgba(214, 158, 46, 0.1);
     color: #975a16;
-    border-color: rgba(214, 158, 46, 0.3);
+    border-color: rgba(214, 158, 46, 0.2);
 }
 
 .resource-header-row {
     display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-    margin-bottom: 1rem;
-}
-
-.resource-icon-wrapper {
-    flex-shrink: 0;
-    width: 54px;
-    height: 54px;
-    background: #ffffff;
-    /* Clean white circle */
-    border-radius: 50%;
-    display: flex;
     align-items: center;
-    justify-content: center;
-    transition: all var(--transition-duration, 300ms) cubic-bezier(0.175, 0.885, 0.32, 1.275),
-                color var(--transition-duration, 300ms) ease-out,
-                box-shadow var(--transition-duration, 300ms) ease-out,
-                border-color var(--transition-duration, 300ms) ease-out;
-    /* Bouncy transition */
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-    border: 1px solid rgba(0, 0, 0, 0.03);
-    color: #9ca3af;
-    /* Neutral gray initially */
+    gap: 1.2rem;
+    margin-bottom: 1.2rem;
     position: relative;
     z-index: 2;
 }
 
-/* Ensure favicons fit nicely */
-.resource-favicon {
-    width: 32px;
-    height: 32px;
-    object-fit: contain;
-    border-radius: 0;
-    /* Remove rounding on the image itself */
-    filter: grayscale(100%);
-    transition: filter var(--transition-duration, 300ms) ease-out;
+.resource-icon-wrapper {
+    flex-shrink: 0;
+    width: 62px;
+    height: 62px;
+    background: hsla(var(--brand-hue), 40%, 96%, 0.85);
+    /* Very subtle brand tint */
+    border-radius: 18px;
+    /* Squircle shape */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-duration) cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 4px 15px -3px hsla(var(--brand-hue), 30%, 20%, 0.08),
+                0 0 0 1px hsla(var(--brand-hue), 40%, 50%, 0.12);
+    color: hsl(var(--brand-hue), 60%, 40%);
+    /* Default icon color */
+    position: relative;
+    z-index: 2;
+    overflow: hidden;
 }
 
-/* Hover Effect: float up and glow with brand color */
+/* Specific styling for SVG icons to ensure they pop with brand colors */
+.resource-icon-wrapper svg {
+    stroke: currentColor;
+    fill: none; /* Keep strokes for line icons */
+    stroke-width: 2.2;
+    filter: drop-shadow(0 2px 4px hsla(var(--brand-hue), 60%, 30%, 0.15));
+    transition: all var(--transition-duration) ease;
+}
+
 .resource-card:hover .resource-icon-wrapper,
 .resource-card.colored .resource-icon-wrapper {
-    transform: translateY(-3px) scale(1.05);
-    box-shadow: 0 8px 20px -4px hsl(var(--brand-hue), 70%, 85%);
-    border-color: hsl(var(--brand-hue), 80%, 85%);
-    color: hsl(var(--brand-hue), 70%, 50%);
+    transform: translateY(-8px) scale(1.15) rotate(-3deg);
+    /* Vibrant, deep gradient for high contrast */
+    background: linear-gradient(135deg, hsl(var(--brand-hue), 80%, 45%) 0%, hsl(var(--brand-hue), 90%, 35%) 100%);
+    color: #ffffff; /* White icon on deep background */
+    box-shadow: 0 15px 30px -10px hsla(var(--brand-hue), 70%, 30%, 0.45);
+    border-color: hsla(var(--brand-hue), 60%, 90%, 0.2);
 }
 
+.resource-card:hover .resource-icon-wrapper svg,
+.resource-card.colored .resource-icon-wrapper svg {
+    filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.5));
+    transform: scale(1.1);
+}
+
+/* Ensure favicons fit nicely */
+.resource-favicon {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    border-radius: 6px;
+    transition: transform var(--transition-duration, 350ms) cubic-bezier(0.4, 0, 0.2, 1),
+                filter var(--transition-duration, 350ms) ease;
+}
+
+/* Make favicons pop against the deep colored background on hover */
 .resource-card:hover .resource-favicon,
 .resource-card.colored .resource-favicon {
-    filter: grayscale(0%);
+    filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.8));
+    transform: scale(1.18);
 }
 
 .resource-card.colored .resource-category {
@@ -578,21 +602,19 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--primary-color);
-    color: #ffffff;
+    background: hsla(var(--brand-hue), 70%, 60%, 0.12); /* More visible brand tint */
+    color: hsl(var(--brand-hue), 70%, 35%); /* Vibrant brand text */
     text-decoration: none;
-    padding: 0.9rem 1.5rem;
+    padding: 0.9rem 1.7rem;
     border-radius: var(--border-radius);
     font-weight: 600;
-    transition: background-color var(--transition-duration, 300ms) ease-out,
-                box-shadow calc(var(--transition-duration, 300ms) * 0.85) ease-out,
-                transform calc(var(--transition-duration, 300ms) * 0.65) ease;
+    transition: all var(--transition-duration, 350ms) cubic-bezier(0.4, 0, 0.2, 1);
     margin-top: auto;
-    border: none;
+    border: 1.5px solid hsla(var(--brand-hue), 60%, 50%, 0.3); /* Stronger brand border */
     position: relative;
     overflow: hidden;
     z-index: 1;
-    box-shadow: var(--shadow-sm);
+    box-shadow: 0 4px 15px -3px hsla(var(--brand-hue), 40%, 40%, 0.08);
     letter-spacing: 0.5px;
 }
 
@@ -603,17 +625,18 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    background: hsl(var(--brand-hue), 70%, 50%);
+    background: hsl(var(--brand-hue), 60%, 50%);
     z-index: -1;
     transform: scaleX(0);
     transform-origin: right;
-    transition: transform 0.6s ease-out;
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .resource-link:hover {
     color: white;
-    border-color: var(--primary-color);
-    box-shadow: 0 4px 12px rgba(26, 54, 93, 0.2);
+    border-color: hsl(var(--brand-hue), 60%, 45%);
+    box-shadow: 0 10px 25px -8px hsla(var(--brand-hue), 60%, 30%, 0.4);
+    transform: translateY(-2px);
 }
 
 .resource-link:hover::after {
@@ -623,7 +646,7 @@ body {
 
 .resource-card:hover .resource-link,
 .resource-card.colored .resource-link {
-    background: hsl(var(--brand-hue), 70%, 42%);
+    border-color: hsla(var(--brand-hue), 60%, 45%, 0.3);
 }
 
 /* Loading State */
@@ -746,7 +769,7 @@ body {
         box-shadow: var(--shadow-sm);
         --card-bg-color: #ffffff;
         --card-border-color: rgba(0, 0, 0, 0.04);
-        border-top-color: hsl(var(--brand-hue), 70%, 90%);
+        border-left-color: hsl(var(--brand-hue), 60%, 90%);
     }
 
     .resource-card:hover .resource-category {
@@ -792,7 +815,7 @@ body {
         box-shadow: 0 15px 20px -5px rgba(0, 0, 0, 0.08);
         --card-bg-color: hsl(var(--brand-hue), 100%, 98%);
         --card-border-color: hsl(var(--brand-hue), 80%, 85%);
-        border-top-color: hsl(var(--brand-hue), 70%, 50%);
+        border-left-color: hsl(var(--brand-hue), 60%, 50%);
     }
 }
 
