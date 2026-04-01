@@ -286,14 +286,13 @@ class TextParticleSystem {
         ctx.textBaseline = 'alphabetic';
         
         if (isMobile) {
-            // Mobile: 3 lines layout - larger and centered on screen
+            // Mobile: 2 lines layout (centered)
             const fontSize1 = 52;
-            const fontSize2 = 36;
-            const fontSize3 = 36;
+            const fontSize2 = 32;
             
             // Adjusted positioning with more top padding
-            const startY = 70; // More space from top for ascenders
-            const lineHeight = 60;
+            const startY = 80; // More space from top for ascenders
+            const lineHeight = 65;
             // Center on actual screen width, slightly right
             const xOffset = window.innerWidth / 2 + 15;
             
@@ -302,27 +301,18 @@ class TextParticleSystem {
             ctx.fillStyle = '#1a365d';
             ctx.fillText(this.textLines[0], xOffset, startY);
             
-            // Line 2: English Resource
+            // Line 2: English Resource Library
             ctx.font = `600 ${fontSize2}px 'Playfair Display', Georgia, serif`;
-            const gradient1 = ctx.createLinearGradient(
-                xOffset - 150, 0,
-                xOffset + 150, 0
+            const textWidth = ctx.measureText(this.textLines[1]).width;
+            const gradient = ctx.createLinearGradient(
+                xOffset - textWidth/2, 0,
+                xOffset + textWidth/2, 0
             );
-            gradient1.addColorStop(0, '#1a365d');
-            gradient1.addColorStop(1, '#2c5282');
-            ctx.fillStyle = gradient1;
-            ctx.fillText("English Resource", xOffset, startY + lineHeight);
-            
-            // Line 3: Library
-            ctx.font = `600 ${fontSize3}px 'Playfair Display', Georgia, serif`;
-            const gradient2 = ctx.createLinearGradient(
-                xOffset - 80, 0,
-                xOffset + 80, 0
-            );
-            gradient2.addColorStop(0, '#2c5282');
-            gradient2.addColorStop(1, '#d69e2e');
-            ctx.fillStyle = gradient2;
-            ctx.fillText("Library", xOffset, startY + lineHeight * 2);
+            gradient.addColorStop(0, '#1a365d');
+            gradient.addColorStop(0.5, '#2c5282');
+            gradient.addColorStop(1, '#d69e2e');
+            ctx.fillStyle = gradient;
+            ctx.fillText(this.textLines[1], xOffset, startY + lineHeight);
         } else {
             // Desktop: 2 lines layout
             const fontSize1 = 72;
@@ -1063,17 +1053,14 @@ function renderResources(items) {
                         const b = data[i + 2];
                         const alpha = data[i + 3];
 
-                        if (alpha < 150) continue; // Ignore transparent pixels
+                        if (alpha < 150) continue; 
                         
-                        // Ignore near-white and near-black pixels to get better brand colors
                         const brightness = (r * 0.299 + g * 0.587 + b * 0.114);
                         if (brightness > 240 || brightness < 20) continue;
 
                         const hsl = rgbToHsl(r, g, b);
-                        // Filter for vibrant colors (Saturation > 20)
                         if (hsl[1] < 20) continue;
 
-                        // Bucket by hue to find the most representative color
                         const hueBucket = Math.floor(hsl[0] / 5) * 5;
                         if (!colorBuckets[hueBucket]) {
                             colorBuckets[hueBucket] = { count: 0, r, g, b, h: hsl[0] };
@@ -1084,10 +1071,8 @@ function renderResources(items) {
 
                     if (pixelCount > 0) {
                         const sortedBuckets = Object.values(colorBuckets).sort((a, b) => b.count - a.count);
-                        const bestBucket = sortedBuckets[0];
-                        card.style.setProperty('--brand-hue', bestBucket.h);
+                        card.style.setProperty('--brand-hue', sortedBuckets[0].h);
                     } else {
-                        // Fallback to text hash if no vibrant color found
                         card.style.setProperty('--brand-hue', getDomainHue(domain));
                     }
                 } catch (e) {
@@ -1096,23 +1081,28 @@ function renderResources(items) {
             };
 
             img.onerror = function () {
-                // If unavatar fails, try Google's favicon service as a simple fallback
-                if (!img.src.includes('google.com')) {
+                // Better fallback chain: DuckDuckGo -> Google -> Icon Font
+                if (img.src.includes('unavatar.io')) {
+                    img.src = `https://icons.duckduckgo.com/ip3/${domain}.ico`;
+                } else if (img.src.includes('duckduckgo.com')) {
                     img.src = `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
                 } else {
                     const wrapper = card.querySelector('.resource-icon-wrapper');
-                    if (wrapper) wrapper.innerHTML = getCategoryIcon(item.category);
+                    if (wrapper) {
+                        wrapper.innerHTML = getCategoryIcon(item.category);
+                    }
                     card.style.setProperty('--brand-hue', getDomainHue(domain));
                 }
             };
-
-            img.src = `https://unavatar.io/${domain}?fallback=false`;
 
             const wrapper = card.querySelector('.resource-icon-wrapper');
             if (wrapper) {
                 wrapper.innerHTML = '';
                 wrapper.appendChild(img);
             }
+            
+            // Set source last to ensure all handlers are attached
+            img.src = `https://unavatar.io/${domain}?fallback=false`;
         } else {
             card.style.setProperty('--brand-hue', getDomainHue(item.category || item.name));
             grid.appendChild(card);
