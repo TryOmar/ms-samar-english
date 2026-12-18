@@ -1,1183 +1,1027 @@
-
 // ==========================================
-// MOBILE DETECTION
+// CONFIGURATION & STATE
 // ==========================================
-function isMobileDevice() {
-    // Check multiple signals for mobile detection
-    const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    const userAgent = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    const smallScreen = window.innerWidth <= 768;
-    // Consider it mobile if touch + small screen, or if user agent matches mobile
-    return (hasTouch && smallScreen) || userAgent;
-}
-
-// ==========================================
-// PARTICLE SYSTEM - Interactive Background
-// ==========================================
-class ParticleSystem {
-    constructor() {
-        // Skip entirely on mobile
-        this.isMobile = isMobileDevice();
-        if (this.isMobile) return;
-        
-        this.canvas = document.getElementById('particleCanvas');
-        this.ctx = this.canvas.getContext('2d', { alpha: true });
-        this.particles = [];
-        this.mouse = { x: null, y: null, radius: 80 };
-        
-        // Performance detection
-        this.isLowPerformance = this.detectLowPerformance();
-        this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        
-        // Visibility state - pause when tab not visible
-        this.isVisible = !document.hidden;
-        
-        // Responsive particle count based on device capability
-        const isMobile = window.innerWidth <= 768;
-        if (this.prefersReducedMotion) {
-            this.particleCount = 0; // Disable particles for reduced motion preference
-        } else if (this.isLowPerformance) {
-            this.particleCount = isMobile ? 300 : 800;
-        } else {
-            this.particleCount = isMobile ? 600 : 2000;
-        }
-        
-        this.colors = ['#1a365d', '#2c5282', '#d69e2e', '#38a169', '#718096'];
-        
-        // Frame skipping for performance
-        this.frameCount = 0;
-        this.skipFrames = this.isLowPerformance ? 2 : 1; // Skip every 2nd frame on slow devices
-        
-        if (this.particleCount > 0) {
-            this.init();
-            this.animate();
-            this.setupEventListeners();
-        }
-    }
-    
-    detectLowPerformance() {
-        // Check for low-end device indicators
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        const hasLowMemory = navigator.deviceMemory && navigator.deviceMemory < 4;
-        const hasSlowCPU = navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4;
-        return (isMobile && (hasLowMemory || hasSlowCPU)) || hasLowMemory;
-    }
-    
-    init() {
-        this.resize();
-        this.createParticles();
-    }
-    
-    resize() {
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
-    }
-    
-    createParticles() {
-        this.particles = [];
-        for (let i = 0; i < this.particleCount; i++) {
-            this.particles.push(new Particle(this));
-        }
-    }
-    
-    setupEventListeners() {
-        // Visibility change - pause animation when tab not visible
-        document.addEventListener('visibilitychange', () => {
-            this.isVisible = !document.hidden;
-        });
-        
-        let resizeTimeout;
-        window.addEventListener('resize', () => {
-            // Debounce resize
-            clearTimeout(resizeTimeout);
-            resizeTimeout = setTimeout(() => {
-                this.resize();
-                this.createParticles();
-            }, 250);
-        });
-        
-        // Throttled mouse move
-        let lastMouseMove = 0;
-        window.addEventListener('mousemove', (e) => {
-            const now = Date.now();
-            if (now - lastMouseMove > 16) { // ~60fps throttle
-                this.mouse.x = e.clientX;
-                this.mouse.y = e.clientY;
-                lastMouseMove = now;
-            }
-        });
-        
-        window.addEventListener('mouseout', () => {
-            this.mouse.x = null;
-            this.mouse.y = null;
-        });
-        
-        // Touch support for mobile
-        window.addEventListener('touchmove', (e) => {
-            if (e.touches[0]) {
-                this.mouse.x = e.touches[0].clientX;
-                this.mouse.y = e.touches[0].clientY;
-            }
-        }, { passive: true });
-        
-        window.addEventListener('touchend', () => {
-            this.mouse.x = null;
-            this.mouse.y = null;
-        });
-    }
-    
-    animate() {
-        // Skip animation when tab not visible
-        if (!this.isVisible) {
-            requestAnimationFrame(() => this.animate());
-            return;
-        }
-        
-        this.frameCount++;
-        
-        // Skip frames on low performance devices
-        if (this.frameCount % this.skipFrames === 0) {
-            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-            
-            const len = this.particles.length;
-            for (let i = 0; i < len; i++) {
-                this.particles[i].update();
-                this.particles[i].draw();
-            }
-        }
-        
-        requestAnimationFrame(() => this.animate());
-    }
-}
-
-class Particle {
-    constructor(system) {
-        this.system = system;
-        this.ctx = system.ctx;
-        this.canvas = system.canvas;
-        
-        this.x = Math.random() * this.canvas.width;
-        this.y = Math.random() * this.canvas.height;
-        this.baseX = this.x;
-        this.baseY = this.y;
-        
-        this.size = Math.random() * 1.5 + 0.5;
-        this.density = Math.random() * 30 + 10;
-        
-        this.color = system.colors[Math.floor(Math.random() * system.colors.length)];
-        this.alpha = Math.random() * 0.5 + 0.3;
-        
-        // Simplified floating motion for performance
-        this.angle = Math.random() * Math.PI * 2;
-        this.angleSpeed = Math.random() * 0.01 + 0.005;
-        this.floatRadius = Math.random() * 2 + 1;
-    }
-    
-    update() {
-        const mouse = this.system.mouse;
-        
-        // Simplified floating animation
-        this.angle += this.angleSpeed;
-        const floatX = Math.cos(this.angle) * this.floatRadius;
-        const floatY = Math.sin(this.angle) * this.floatRadius;
-        
-        const targetX = this.baseX + floatX;
-        const targetY = this.baseY + floatY;
-        
-        if (mouse.x !== null) {
-            const dx = mouse.x - this.x;
-            const dy = mouse.y - this.y;
-            const distSq = dx * dx + dy * dy; // Avoid sqrt when possible
-            const radiusSq = mouse.radius * mouse.radius;
-            
-            if (distSq < radiusSq) {
-                const distance = Math.sqrt(distSq);
-                const force = (mouse.radius - distance) / mouse.radius;
-                const forceSq = force * force;
-                
-                this.x -= (dx / distance) * forceSq * this.density * 2;
-                this.y -= (dy / distance) * forceSq * this.density * 2;
-            }
-            
-            this.x += (targetX - this.x) * 0.02;
-            this.y += (targetY - this.y) * 0.02;
-        } else {
-            this.x += (targetX - this.x) * 0.05;
-            this.y += (targetY - this.y) * 0.05;
-        }
-    }
-    
-    draw() {
-        this.ctx.globalAlpha = this.alpha;
-        this.ctx.fillStyle = this.color;
-        this.ctx.beginPath();
-        this.ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        this.ctx.fill();
-    }
-}
-
-// ==========================================
-// TEXT PARTICLE SYSTEM - Particles form text
-// ==========================================
-class TextParticleSystem {
-    constructor() {
-        // Skip entirely on mobile - use HTML text instead
-        this.isMobile = isMobileDevice();
-        if (this.isMobile) return;
-        
-        this.canvas = document.getElementById('textParticleCanvas');
-        if (!this.canvas) return;
-        
-        this.ctx = this.canvas.getContext('2d', { alpha: true });
-        this.particles = [];
-        this.mouse = { x: null, y: null, radius: Math.random() * 25 + 55 };
-        
-        // Performance settings
-        this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.isLowPerformance = this.detectLowPerformance();
-        
-        // Visibility state - pause when tab not visible
-        this.isVisible = !document.hidden;
-        
-        // Text settings
-        this.textLines = ["Ms. Samar's", "English Resource Library"];
-        // Increase gap on low performance devices for fewer particles
-        this.gap = this.isLowPerformance ? 3 : 2;
-        
-        // Frame management
-        this.frameCount = 0;
-        this.skipFrames = this.isLowPerformance ? 2 : 1;
-        
-        this.init();
-    }
-    
-    detectLowPerformance() {
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        const hasLowMemory = navigator.deviceMemory && navigator.deviceMemory < 4;
-        const hasSlowCPU = navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4;
-        return (isMobile && (hasLowMemory || hasSlowCPU)) || hasLowMemory;
-    }
-    
-    init() {
-        this.setupCanvas();
-        this.createTextParticles();
-        this.setupEventListeners();
-        this.animate();
-    }
-    
-    setupCanvas() {
-        const isMobile = window.innerWidth <= 768;
-        // Set canvas size based on viewport - extra wide on mobile to prevent cutoff
-        this.canvas.width = isMobile ? window.innerWidth + 60 : Math.min(window.innerWidth - 40, 1200);
-        // Increased height to prevent text cutoff at top
-        this.canvas.height = isMobile ? 280 : 320;
-    }
-    
-    createTextParticles() {
-        this.particles = [];
-        const ctx = this.ctx;
-        const isMobile = window.innerWidth <= 768;
-        
-        // Clear and draw text to sample pixels
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        
-        ctx.textAlign = 'center';
-        // Use alphabetic baseline for more predictable positioning
-        ctx.textBaseline = 'alphabetic';
-        
-        if (isMobile) {
-            // Mobile: 2 lines layout (centered)
-            const fontSize1 = 52;
-            const fontSize2 = 32;
-            
-            // Adjusted positioning with more top padding
-            const startY = 80; // More space from top for ascenders
-            const lineHeight = 65;
-            // Center on actual screen width, slightly right
-            const xOffset = window.innerWidth / 2 + 15;
-            
-            // Line 1: Ms. Samar's
-            ctx.font = `700 ${fontSize1}px 'Playfair Display', Georgia, serif`;
-            ctx.fillStyle = '#1a365d';
-            ctx.fillText(this.textLines[0], xOffset, startY);
-            
-            // Line 2: English Resource Library
-            ctx.font = `600 ${fontSize2}px 'Playfair Display', Georgia, serif`;
-            const textWidth = ctx.measureText(this.textLines[1]).width;
-            const gradient = ctx.createLinearGradient(
-                xOffset - textWidth/2, 0,
-                xOffset + textWidth/2, 0
-            );
-            gradient.addColorStop(0, '#1a365d');
-            gradient.addColorStop(0.5, '#2c5282');
-            gradient.addColorStop(1, '#d69e2e');
-            ctx.fillStyle = gradient;
-            ctx.fillText(this.textLines[1], xOffset, startY + lineHeight);
-        } else {
-            // Desktop: 2 lines layout
-            const fontSize1 = 72;
-            const fontSize2 = 54;
-            
-            // More top padding for ascenders
-            const startY = 100;
-            
-            // Draw first line - bold serif
-            ctx.font = `700 ${fontSize1}px 'Playfair Display', Georgia, serif`;
-            ctx.fillStyle = '#1a365d';
-            ctx.fillText(this.textLines[0], this.canvas.width / 2, startY);
-            
-            // Draw second line with gradient effect
-            ctx.font = `600 ${fontSize2}px 'Playfair Display', Georgia, serif`;
-            const textWidth = ctx.measureText(this.textLines[1]).width;
-            const gradient = ctx.createLinearGradient(
-                (this.canvas.width - textWidth) / 2, 0,
-                (this.canvas.width + textWidth) / 2, 0
-            );
-            gradient.addColorStop(0, '#1a365d');
-            gradient.addColorStop(0.5, '#2c5282');
-            gradient.addColorStop(1, '#d69e2e');
-            ctx.fillStyle = gradient;
-            ctx.fillText(this.textLines[1], this.canvas.width / 2, startY + 100);
-        }
-        
-        // Sample pixels from the text
-        const imageData = ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
-        const data = imageData.data;
-        
-        // Clear canvas after sampling
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        
-        // Determine the Y boundary for "Ms. Samar's" line (first line only gets color shift effect)
-        // Mobile: startY=70, Desktop: startY=100 - add some padding below baseline for descenders
-        const firstLineMaxY = isMobile ? 85 : 115;
-        
-        // Create particles from text pixels
-        for (let y = 0; y < this.canvas.height; y += this.gap) {
-            for (let x = 0; x < this.canvas.width; x += this.gap) {
-                const index = (y * this.canvas.width + x) * 4;
-                const alpha = data[index + 3];
-                
-                if (alpha > 128) {
-                    const r = data[index];
-                    const g = data[index + 1];
-                    const b = data[index + 2];
-                    const color = `rgb(${r}, ${g}, ${b})`;
-                    
-                    // Determine if this particle is from "Ms. Samar's" (first line)
-                    const isFirstLine = y < firstLineMaxY;
-                    
-                    this.particles.push(new TextParticle(x, y, color, this, isFirstLine));
-                }
-            }
-        }
-    }
-    
-    setupEventListeners() {
-        // Visibility change - pause animation when tab not visible
-        document.addEventListener('visibilitychange', () => {
-            this.isVisible = !document.hidden;
-        });
-        
-        let resizeTimeout;
-        window.addEventListener('resize', () => {
-            clearTimeout(resizeTimeout);
-            resizeTimeout = setTimeout(() => {
-                this.setupCanvas();
-                this.createTextParticles();
-            }, 250);
-        });
-        
-        // Throttled mouse tracking
-        let lastMove = 0;
-        this.canvas.addEventListener('mousemove', (e) => {
-            const now = Date.now();
-            if (now - lastMove > 16) {
-                const rect = this.canvas.getBoundingClientRect();
-                this.mouse.x = e.clientX - rect.left;
-                this.mouse.y = e.clientY - rect.top;
-                lastMove = now;
-            }
-        });
-        
-        this.canvas.addEventListener('mouseleave', () => {
-            this.mouse.x = null;
-            this.mouse.y = null;
-        });
-        
-        // Touch support
-        this.canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            const rect = this.canvas.getBoundingClientRect();
-            this.mouse.x = e.touches[0].clientX - rect.left;
-            this.mouse.y = e.touches[0].clientY - rect.top;
-        }, { passive: false });
-        
-        this.canvas.addEventListener('touchend', () => {
-            this.mouse.x = null;
-            this.mouse.y = null;
-        });
-    }
-    
-    animate() {
-        // Skip animation when tab not visible
-        if (!this.isVisible) {
-            requestAnimationFrame(() => this.animate());
-            return;
-        }
-        
-        this.frameCount++;
-        
-        // Skip frames on low performance devices
-        if (this.frameCount % this.skipFrames === 0) {
-            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-            
-            const len = this.particles.length;
-            for (let i = 0; i < len; i++) {
-                this.particles[i].update();
-                this.particles[i].draw();
-            }
-        }
-        
-        requestAnimationFrame(() => this.animate());
-    }
-}
-
-class TextParticle {
-    constructor(x, y, color, system, isFirstLine = false) {
-        this.system = system;
-        this.ctx = system.ctx;
-        this.isLowPerformance = system.isLowPerformance;
-        
-        this.baseX = x;
-        this.baseY = y;
-        this.x = x;
-        this.y = y;
-        
-        this.color = color;
-        this.originalColor = color;
-        this.size = 1.2;
-        this.baseSize = 1.2;
-        // Much wider range of density for varied scatter distances
-        this.density = Math.random() * 25 + 5;
-        // Individual radius modifier so particles react at different distances
-        this.radiusMod = Math.random() * 0.6 + 0.7; // 0.7 to 1.3
-        // Random return speed for organic feel
-        this.returnSpeed = Math.random() * 0.06 + 0.05;
-        
-        // Is this particle from "Ms. Samar's" line?
-        this.isFirstLine = isFirstLine;
-        
-        // Shine effect properties for first line
-        this.glowIntensity = 0;
-        this.targetGlow = 0;
-    }
-    
-    update() {
-        const mouse = this.system.mouse;
-        
-        if (mouse.x !== null && mouse.y !== null) {
-            const dx = mouse.x - this.x;
-            const dy = mouse.y - this.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            // Each particle has its own effective radius
-            const effectiveRadius = mouse.radius * this.radiusMod;
-            
-            if (this.isFirstLine) {
-                // Ms. Samar's line: Shine/glow effect instead of scattering
-                if (distance < effectiveRadius * 1.5 && distance > 0) {
-                    // Calculate glow based on proximity
-                    this.targetGlow = Math.pow((effectiveRadius * 1.5 - distance) / (effectiveRadius * 1.5), 2);
-                } else {
-                    this.targetGlow = 0;
-                }
-                
-                // Smooth glow transition
-                this.glowIntensity += (this.targetGlow - this.glowIntensity) * 0.15;
-                
-                // Slight wave effect - particles gently move when mouse is near
-                if (distance < effectiveRadius * 1.2) {
-                    const wave = Math.sin(Date.now() * 0.005 + this.baseX * 0.05) * 2 * this.glowIntensity;
-                    this.x = this.baseX + wave;
-                    this.y = this.baseY + Math.cos(Date.now() * 0.004 + this.baseY * 0.05) * 1.5 * this.glowIntensity;
-                } else {
-                    this.x += (this.baseX - this.x) * 0.1;
-                    this.y += (this.baseY - this.y) * 0.1;
-                }
-            } else {
-                // English Resource / Library: Scatter effect
-                if (distance < effectiveRadius && distance > 0) {
-                    const force = Math.pow((effectiveRadius - distance) / effectiveRadius, 2);
-                    const angle = Math.atan2(dy, dx);
-                    
-                    this.x -= Math.cos(angle) * force * this.density * 1.5;
-                    this.y -= Math.sin(angle) * force * this.density * 1.5;
-                }
-                
-                this.x += (this.baseX - this.x) * this.returnSpeed;
-                this.y += (this.baseY - this.y) * this.returnSpeed;
-            }
-        } else {
-            // No mouse - return to base
-            this.x += (this.baseX - this.x) * 0.1;
-            this.y += (this.baseY - this.y) * 0.1;
-            this.glowIntensity += (0 - this.glowIntensity) * 0.1;
-        }
-    }
-    
-    draw() {
-        this.ctx.save();
-        
-        if (this.isFirstLine && this.glowIntensity > 0.01) {
-            // Color shift effect for Ms. Samar's - dark blue to blue transition
-            // Color shift: navy #1a365d (26, 54, 93) -> blue #4299e1 (66, 153, 225)
-            const r = 26 + (66 - 26) * this.glowIntensity;
-            const g = 54 + (153 - 54) * this.glowIntensity;
-            const b = 93 + (225 - 93) * this.glowIntensity;
-            this.ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-            this.ctx.beginPath();
-            this.ctx.arc(this.x, this.y, this.baseSize, 0, Math.PI * 2);
-            this.ctx.fill();
-        } else {
-            // Normal drawing - no save/restore needed for simple fill
-            this.ctx.fillStyle = this.color;
-            this.ctx.beginPath();
-            this.ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-            this.ctx.fill();
-        }
-        
-        this.ctx.restore();
-    }
-}
-
-// Initialize particle systems when DOM is ready
-let particleSystem;
-let textParticleSystem;
-document.addEventListener('DOMContentLoaded', () => {
-    particleSystem = new ParticleSystem();
-    textParticleSystem = new TextParticleSystem();
-});
-
-// ==========================================
-// MAIN APPLICATION CODE
-// ==========================================
-
-document.addEventListener('DOMContentLoaded', () => {
-    init();
-    setupMobileScrollColorTrigger();
-    setupScrollAnimations();
-    setupParallaxEffect();
-});
-
-// Parallax effect for background
-function setupParallaxEffect() {
-    const isMobile = window.innerWidth <= 768;
-    let ticking = false;
-    
-    window.addEventListener('scroll', () => {
-        if (!ticking) {
-            window.requestAnimationFrame(() => {
-                const scrolled = window.pageYOffset;
-                const header = document.querySelector('.main-header');
-                
-                if (header) {
-                    if (!isMobile) {
-                        // Desktop: parallax with fade
-                        header.style.transform = `translateY(${scrolled * 0.3}px)`;
-                        header.style.opacity = Math.max(0, 1 - scrolled / 400);
-                    } else {
-                        // Mobile: subtle fade only
-                        header.style.opacity = Math.max(0.3, 1 - scrolled / 500);
-                    }
-                }
-                ticking = false;
-            });
-            ticking = true;
-        }
-    }, { passive: true });
-}
-
-// Scroll animations for cards and elements
-function setupScrollAnimations() {
-    const isMobile = window.innerWidth <= 768;
-    
-    const observerOptions = {
-        threshold: isMobile ? 0.05 : 0.1,
-        rootMargin: isMobile ? '0px 0px -50px 0px' : '0px 0px -100px 0px'
-    };
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry, index) => {
-            if (entry.isIntersecting) {
-                // Add stagger delay for cards - faster on mobile
-                const staggerDelay = isMobile ? index * 30 : index * 50;
-                setTimeout(() => {
-                    entry.target.style.animationPlayState = 'running';
-                    entry.target.classList.add('animate-in');
-                    
-                    // Add subtle bounce effect on mobile
-                    if (isMobile) {
-                        entry.target.style.animation = 'mobileSlideIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards';
-                    }
-                }, staggerDelay);
-                observer.unobserve(entry.target);
-            }
-        });
-    }, observerOptions);
-
-    // Observe cards when they're added to the DOM
-    const observeNewCards = () => {
-        const cards = document.querySelectorAll('.resource-card:not(.animate-in)');
-        cards.forEach((card, idx) => {
-            card.style.animationPlayState = 'paused';
-            // Add stagger to initial cards on page load
-            if (isMobile) {
-                card.style.animationDelay = `${idx * 0.1}s`;
-            }
-            observer.observe(card);
-        });
-    };
-
-    // Animate filter chips with stagger
-    const animateFilterChips = () => {
-        const chips = document.querySelectorAll('.filter-chip');
-        chips.forEach((chip, idx) => {
-            chip.style.animationDelay = `${0.9 + idx * 0.05}s`;
-        });
-    };
-
-    // Initial observation
-    setTimeout(observeNewCards, 100);
-    setTimeout(animateFilterChips, 100);
-
-    // Re-observe when filters change
-    const originalRender = window.renderResources;
-    if (originalRender) {
-        window.renderResources = function(items) {
-            originalRender(items);
-            setTimeout(observeNewCards, 50);
-        };
-    }
-}
-
-// Mobile scroll trigger for card coloring
-function setupMobileScrollColorTrigger() {
-    // Only apply on mobile devices
-    const isMobile = window.innerWidth <= 768;
-    if (!isMobile) return;
-
-    let lastScrollY = window.scrollY;
-    let lastScrollTime = Date.now();
-    let scrollVelocity = 0;
-
-    function updateCardColors() {
-        const cards = document.querySelectorAll('.resource-card');
-        const viewportTop = window.scrollY;
-        const viewportCenter = viewportTop + (window.innerHeight * 2 / 3);
-        
-        // Calculate scroll velocity (pixels per millisecond)
-        const currentTime = Date.now();
-        const timeDelta = currentTime - lastScrollTime;
-        const scrollDelta = Math.abs(viewportTop - lastScrollY);
-        scrollVelocity = timeDelta > 0 ? scrollDelta / timeDelta : 0;
-        
-        lastScrollY = viewportTop;
-        lastScrollTime = currentTime;
-        
-        let closestCard = null;
-        let closestDistance = Infinity;
-
-        // Find the card closest to the top third of viewport
-        cards.forEach(card => {
-            const rect = card.getBoundingClientRect();
-            const cardTop = rect.top + viewportTop;
-            const cardCenter = cardTop + (rect.height / 2);
-            const distance = Math.abs(cardCenter - viewportCenter);
-
-            if (rect.top < window.innerHeight && rect.bottom > 0) {
-                if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closestCard = card;
-                }
-            }
-        });
-
-        // Remove colored class from all cards first
-        cards.forEach(card => card.classList.remove('colored'));
-
-        // Calculate transition duration based on scroll speed
-        // Fast scroll = short duration (100ms), slow scroll = longer duration (500ms)
-        const minDuration = 100;
-        const maxDuration = 500;
-        const velocityThreshold = 2; // pixels per ms
-        
-        let duration = maxDuration - (scrollVelocity / velocityThreshold) * (maxDuration - minDuration);
-        duration = Math.max(minDuration, Math.min(maxDuration, duration));
-
-        // Add colored class to the closest card and set dynamic transition
-        if (closestCard && closestDistance < 300) {
-            closestCard.style.setProperty('--transition-duration', `${duration}ms`);
-            // Apply colored class immediately - no delay
-            requestAnimationFrame(() => {
-                closestCard.classList.add('colored');
-            });
-        }
-    }
-
-    // Update on scroll
-    let scrollTimeout;
-    window.addEventListener('scroll', () => {
-        clearTimeout(scrollTimeout);
-        updateCardColors();
-        scrollTimeout = setTimeout(updateCardColors, 50);
-    }, { passive: true });
-
-    // Initial check
-    setTimeout(updateCardColors, 300);
-
-    // Re-check when filters are applied
-    const originalRender = window.renderResources;
-    if (originalRender) {
-        window.renderResources = function (items) {
-            originalRender(items);
-            setTimeout(updateCardColors, 300);
-        };
-    }
-}
-
 const SHEET_ID = '1sv3u28K_GZgOdbuWWKI9FGNw_V-HgY7fh7U7n2BSnG8';
 const API_KEY = 'AIzaSyCeHpaKdtMFln7tpZefeNluAfwvPlQbzjk';
 const SHEET_NAME = 'Sheet1';
 const API_URL = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_NAME}?key=${API_KEY}`;
+const SAVED_STORAGE_KEY = 'ms_samar_saved_resources_v1';
 
-// State
-let allResources = [];
-let activeCategoryFilters = new Set();
-let activePricingFilters = new Set();
-let currentSearchTerm = '';
+const state = {
+    allResources: [],
+    activeCategories: new Set(),
+    activePricing: 'all',
+    showSavedOnly: false,
+    searchTerm: '',
+    savedIds: loadSavedIds(),
+    spotlightId: null,
+};
+
+// Accessible curated hues (avoids harsh neon yellows/cyans)
+const SAFE_HUES = [215, 200, 162, 258, 28, 342, 184, 232];
+const KNOWN_DOMAIN_HUES = {
+    'baamboozle.com': 262,
+    'beespeaker.com': 34,
+    'wayground.com': 268,
+    'puzzel.org': 198,
+    'elllo.org': 212,
+    'spellquiz.com': 156,
+    'educaplay.com': 148,
+    'voscreen.com': 224,
+    'wordwall.net': 205,
+    'pollforall.com': 248,
+    'bbc.co.uk': 350,
+    'britishcouncil.org': 218,
+    'play.google.com': 158,
+};
+
+// ==========================================
+// LIGHTWEIGHT AMBIENT BACKGROUND (Desktop Only)
+// ==========================================
+class AmbientParticles {
+    constructor() {
+        this.canvas = document.getElementById('particleCanvas');
+        if (!this.canvas) return;
+
+        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.isTouchOrSmall =
+            window.innerWidth <= 768 ||
+            window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+        if (this.reducedMotion || this.isTouchOrSmall) return;
+
+        this.ctx = this.canvas.getContext('2d', { alpha: true });
+        if (!this.ctx) return;
+
+        this.particles = [];
+        this.rafId = null;
+        this.isRunning = false;
+        this.colors = ['#132238', '#2c5282', '#c98a1c', '#176b46'];
+
+        this.resize();
+        this.createParticles();
+        this.bindEvents();
+        this.start();
+    }
+
+    resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+    }
+
+    createParticles() {
+        const count = Math.min(44, Math.max(20, Math.floor((window.innerWidth * window.innerHeight) / 38000)));
+        this.particles = Array.from({ length: count }, () => ({
+            x: Math.random() * this.canvas.width,
+            y: Math.random() * this.canvas.height,
+            r: Math.random() * 1.6 + 0.9,
+            vx: (Math.random() - 0.5) * 0.22,
+            vy: (Math.random() - 0.5) * 0.22,
+            alpha: Math.random() * 0.16 + 0.06,
+            color: this.colors[Math.floor(Math.random() * this.colors.length)],
+        }));
+    }
+
+    bindEvents() {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.stop();
+            } else {
+                this.start();
+            }
+        });
+
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                if (window.innerWidth <= 768) {
+                    this.stop();
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                    return;
+                }
+                this.resize();
+                this.createParticles();
+                if (!document.hidden && !this.isRunning) {
+                    this.start();
+                }
+            }, 200);
+        });
+    }
+
+    start() {
+        if (this.isRunning || document.hidden) return;
+        this.isRunning = true;
+        const tick = () => {
+            if (!this.isRunning) return;
+            this.drawFrame();
+            this.rafId = requestAnimationFrame(tick);
+        };
+        this.rafId = requestAnimationFrame(tick);
+    }
+
+    stop() {
+        this.isRunning = false;
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+        }
+    }
+
+    drawFrame() {
+        const { width, height } = this.canvas;
+        this.ctx.clearRect(0, 0, width, height);
+
+        for (const p of this.particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+
+            if (p.x < -5) p.x = width + 5;
+            if (p.x > width + 5) p.x = -5;
+            if (p.y < -5) p.y = height + 5;
+            if (p.y > height + 5) p.y = -5;
+
+            this.ctx.globalAlpha = p.alpha;
+            this.ctx.fillStyle = p.color;
+            this.ctx.beginPath();
+            this.ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            this.ctx.fill();
+        }
+    }
+}
+
+// ==========================================
+// INITIALIZATION
+// ==========================================
+document.addEventListener('DOMContentLoaded', () => {
+    new AmbientParticles();
+    bindGlobalControls();
+    init();
+});
 
 async function init() {
+    renderSkeletons();
+    updateStatusText('Loading resources...');
+
     try {
         const data = await fetchResources();
-        allResources = data;
+        state.allResources = data;
 
-        // Extract filters
-        const categories = extractTags(data, 'category');
-        const pricingTypes = extractTags(data, 'pricing');
-
-        // Render merged filters
-        renderMergedFilters(categories, pricingTypes);
-
-        // Initial render
+        renderPricingControls(data);
+        renderTopicFilters(data);
+        updateSavedBadge();
         filterAndRender();
 
-        // Setup search listener
-        setupSearch();
+        const surpriseBtn = document.getElementById('surpriseBtn');
+        if (surpriseBtn && data.length > 1) {
+            surpriseBtn.hidden = false;
+        }
     } catch (error) {
         showError(error);
     }
 }
 
+// ==========================================
+// DATA FETCHING & NORMALIZATION
+// ==========================================
 async function fetchResources() {
     const response = await fetch(API_URL);
     if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error.message || 'Failed to fetch data from Google API');
+        let message = 'Failed to fetch resources from Google Sheets.';
+        try {
+            const errorData = await response.json();
+            if (errorData?.error?.message) {
+                message = errorData.error.message;
+            }
+        } catch (_) {
+            // Keep generic fallback message
+        }
+        throw new Error(message);
     }
+
     const json = await response.json();
     return parseSheetData(json.values);
 }
 
 function parseSheetData(rows) {
-    if (!rows || rows.length === 0) return [];
+    if (!Array.isArray(rows) || rows.length < 2) return [];
 
-    // The first row contains headers
-    const headers = rows[0];
-    const data = [];
+    const headers = rows[0].map((h) => String(h || '').trim().toLowerCase());
+    const resources = [];
 
     for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
-        if (row.length === 0) continue;
+        if (!Array.isArray(row) || row.length === 0) continue;
 
-        const entry = {};
-        // Map headers to keys
-        headers.forEach((header, index) => {
-            let key = header.toLowerCase();
-            if (key.includes('website')) key = 'name';
-            else if (key.includes('url')) key = 'url';
-            else if (key.includes('category')) key = 'category';
-            else if (key.includes('description')) key = 'description';
-            else if (key.includes('pricing')) key = 'pricing';
-
-            entry[key] = row[index] || '';
+        const raw = {};
+        headers.forEach((header, idx) => {
+            const val = String(row[idx] || '').trim();
+            if (header.includes('website') || header.includes('name')) raw.name = val;
+            else if (header.includes('url')) raw.url = val;
+            else if (header.includes('category')) raw.category = val;
+            else if (header.includes('description')) raw.description = val;
+            else if (header.includes('pricing')) raw.pricing = val;
         });
 
-        // Only add if it has a name
-        if (entry.name) {
-            data.push(entry);
-        }
-    }
-    return data;
-}
+        if (!raw.name) continue;
 
-function extractTags(items, field) {
-    const tags = new Set();
-    items.forEach(item => {
-        const value = item[field];
-        if (!value) return;
+        const url = normalizeUrl(raw.url);
+        const domain = extractDomain(url);
+        const categories = parseCategories(raw.category);
+        const pricing = normalizePricing(raw.pricing);
 
-        // Categories can be split, pricing usually isn't but let's be safe
-        const parts = field === 'category' ? value.split(/\s*\/\s*|\s*,\s*/) : [value];
-        parts.forEach(part => {
-            if (part && part.trim()) tags.add(part.trim());
+        resources.push({
+            id: slugify(`${raw.name}-${domain || i}`),
+            name: raw.name,
+            description: raw.description || 'No description available yet.',
+            url,
+            domain,
+            displayHost: formatDisplayHost(url, domain),
+            categories,
+            pricingKey: pricing.key,
+            pricingLabel: pricing.label,
+            pricingClass: pricing.className,
+            hue: resolveBrandHue(domain, categories[0] || raw.name),
         });
-    });
-    return Array.from(tags).sort();
-}
-
-function renderMergedFilters(categories, pricingTypes) {
-    const parent = document.getElementById('filterContainer');
-    parent.innerHTML = '';
-
-    const container = document.createElement('div');
-    container.className = 'filter-group';
-    container.id = 'mainFilterGroup';
-    parent.appendChild(container);
-
-    // "All" chip
-    const allChip = document.createElement('div');
-    allChip.className = 'filter-chip active';
-    allChip.textContent = 'All';
-    allChip.dataset.tag = 'all';
-    allChip.onclick = () => toggleFilter('all', allChip, null);
-    container.appendChild(allChip);
-
-    // Render Categories
-    categories.forEach(tag => {
-        const chip = document.createElement('div');
-        chip.className = 'filter-chip';
-        chip.textContent = tag;
-        chip.dataset.tag = tag;
-        chip.onclick = () => toggleFilter(tag, chip, 'category');
-        container.appendChild(chip);
-    });
-
-    // Render Pricing
-    pricingTypes.forEach(tag => {
-        const chip = document.createElement('div');
-        chip.className = 'filter-chip';
-        // Kept neutral as requested
-        chip.textContent = tag;
-        chip.dataset.tag = tag;
-        chip.onclick = () => toggleFilter(tag, chip, 'pricing');
-        container.appendChild(chip);
-    });
-}
-
-function toggleFilter(tag, chipElement, type) {
-    const allChip = document.querySelector('#mainFilterGroup .filter-chip[data-tag="all"]');
-    const allChips = document.querySelectorAll('#mainFilterGroup .filter-chip');
-
-    if (tag === 'all') {
-        activeCategoryFilters.clear();
-        activePricingFilters.clear();
-        allChips.forEach(c => c.classList.remove('active'));
-        allChip.classList.add('active');
-    } else {
-        const activeSet = type === 'category' ? activeCategoryFilters : activePricingFilters;
-
-        // Remove 'active' from All chip since we are selecting a specific filter
-        if (activeCategoryFilters.size === 0 && activePricingFilters.size === 0) {
-            allChip.classList.remove('active');
-        }
-
-        if (activeSet.has(tag)) {
-            activeSet.delete(tag);
-            chipElement.classList.remove('active');
-        } else {
-            activeSet.add(tag);
-            chipElement.classList.add('active');
-        }
-
-        // Check if everything is cleared
-        if (activeCategoryFilters.size === 0 && activePricingFilters.size === 0) {
-            allChip.classList.add('active');
-        }
     }
 
+    return resources;
+}
+
+function normalizeUrl(rawUrl) {
+    if (!rawUrl) return '';
+    const trimmed = rawUrl.trim();
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    try {
+        const parsed = new URL(withProtocol);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            return parsed.href;
+        }
+    } catch (_) {
+        return '';
+    }
+    return '';
+}
+
+function extractDomain(url) {
+    if (!url) return '';
+    try {
+        return new URL(url).hostname.replace(/^www\./i, '');
+    } catch (_) {
+        return '';
+    }
+}
+
+function formatDisplayHost(url, domain) {
+    if (!domain) return '';
+    if (domain === 'play.google.com') return 'Google Play Store';
+    if (domain === 'apps.apple.com') return 'Apple App Store';
+    return domain;
+}
+
+function parseCategories(categoryStr) {
+    if (!categoryStr) return [];
+    const seen = new Set();
+    const result = [];
+    categoryStr
+        .split(/\s*[\/,]\s*/)
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+        .forEach((tag) => {
+            const lower = tag.toLowerCase();
+            if (!seen.has(lower)) {
+                seen.add(lower);
+                result.push(tag);
+            }
+        });
+    return result;
+}
+
+function normalizePricing(pricingStr) {
+    const clean = String(pricingStr || 'Free').trim().toLowerCase();
+    if (!clean || clean === 'free') {
+        return { key: 'free', label: 'Free', className: 'pricing-free' };
+    }
+    if (clean.includes('partial') || clean.includes('freemium') || clean.includes('trial')) {
+        return { key: 'partial', label: 'Free + Paid', className: 'pricing-partial' };
+    }
+    return { key: 'paid', label: 'Paid', className: 'pricing-paid' };
+}
+
+function resolveBrandHue(domain, fallbackText) {
+    if (domain && KNOWN_DOMAIN_HUES[domain] !== undefined) {
+        return KNOWN_DOMAIN_HUES[domain];
+    }
+    const seed = domain || fallbackText || 'english';
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+        hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return SAFE_HUES[Math.abs(hash) % SAFE_HUES.length];
+}
+
+function slugify(str) {
+    return str
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+}
+
+// ==========================================
+// FILTERS & CONTROLS
+// ==========================================
+function bindGlobalControls() {
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const searchField = searchInput?.closest('.search-field');
+    const savedToggleBtn = document.getElementById('savedToggleBtn');
+    const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+    const toggleTopicsBtn = document.getElementById('toggleTopicsBtn');
+    const filterRail = document.getElementById('filterContainer');
+    const surpriseBtn = document.getElementById('surpriseBtn');
+    const backToTopBtn = document.getElementById('backToTopBtn');
+
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            state.searchTerm = e.target.value.trim().toLowerCase();
+            if (clearSearchBtn) clearSearchBtn.hidden = !e.target.value;
+            if (searchField) searchField.classList.toggle('has-value', Boolean(e.target.value));
+            filterAndRender();
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (searchInput.value) {
+                    clearSearch();
+                } else {
+                    searchInput.blur();
+                }
+            }
+        });
+    }
+
+    if (clearSearchBtn) {
+        clearSearchBtn.addEventListener('click', () => {
+            clearSearch();
+            searchInput?.focus();
+        });
+    }
+
+    // Keyboard shortcut "/" to focus search
+    document.addEventListener('keydown', (e) => {
+        if (
+            e.key === '/' &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            document.activeElement?.tagName !== 'INPUT' &&
+            document.activeElement?.tagName !== 'TEXTAREA'
+        ) {
+            e.preventDefault();
+            searchInput?.focus();
+        }
+    });
+
+    if (savedToggleBtn) {
+        savedToggleBtn.addEventListener('click', () => {
+            state.showSavedOnly = !state.showSavedOnly;
+            savedToggleBtn.classList.toggle('active', state.showSavedOnly);
+            savedToggleBtn.setAttribute('aria-pressed', String(state.showSavedOnly));
+            filterAndRender();
+        });
+    }
+
+    if (resetFiltersBtn) {
+        resetFiltersBtn.addEventListener('click', resetAllFilters);
+    }
+
+    if (toggleTopicsBtn && filterRail) {
+        toggleTopicsBtn.addEventListener('click', () => {
+            const expanded = filterRail.classList.toggle('is-expanded');
+            filterRail.closest('.topics-row')?.classList.toggle('is-expanded', expanded);
+            toggleTopicsBtn.setAttribute('aria-expanded', String(expanded));
+            toggleTopicsBtn.textContent = expanded ? 'Show less' : 'All topics';
+        });
+    }
+
+    if (surpriseBtn) {
+        surpriseBtn.addEventListener('click', highlightRandomResource);
+    }
+
+    if (backToTopBtn) {
+        window.addEventListener(
+            'scroll',
+            () => {
+                backToTopBtn.hidden = window.scrollY < 420;
+            },
+            { passive: true }
+        );
+        backToTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
+}
+
+function clearSearch() {
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const searchField = searchInput?.closest('.search-field');
+
+    if (searchInput) searchInput.value = '';
+    if (clearSearchBtn) clearSearchBtn.hidden = true;
+    if (searchField) searchField.classList.remove('has-value');
+    state.searchTerm = '';
     filterAndRender();
 }
 
-function setupSearch() {
-    const input = document.getElementById('searchInput');
-    input.addEventListener('input', (e) => {
-        currentSearchTerm = e.target.value.toLowerCase();
+function resetAllFilters() {
+    state.activeCategories.clear();
+    state.activePricing = 'all';
+    state.showSavedOnly = false;
+    state.searchTerm = '';
+
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const searchField = searchInput?.closest('.search-field');
+    const savedToggleBtn = document.getElementById('savedToggleBtn');
+
+    if (searchInput) searchInput.value = '';
+    if (clearSearchBtn) clearSearchBtn.hidden = true;
+    if (searchField) searchField.classList.remove('has-value');
+    if (savedToggleBtn) {
+        savedToggleBtn.classList.remove('active');
+        savedToggleBtn.setAttribute('aria-pressed', 'false');
+    }
+
+    syncFilterButtonsUI();
+    filterAndRender();
+}
+
+function renderPricingControls(resources) {
+    const group = document.getElementById('pricingFilterGroup');
+    if (!group) return;
+    group.innerHTML = '';
+
+    const availableKeys = new Set(resources.map((r) => r.pricingKey));
+    const options = [{ key: 'all', label: 'All' }];
+    if (availableKeys.has('free')) options.push({ key: 'free', label: 'Free' });
+    if (availableKeys.has('partial')) options.push({ key: 'partial', label: 'Free + Paid' });
+    if (availableKeys.has('paid')) options.push({ key: 'paid', label: 'Paid' });
+
+    options.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `segment-btn${state.activePricing === opt.key ? ' active' : ''}`;
+        btn.dataset.pricing = opt.key;
+        btn.textContent = opt.label;
+        btn.setAttribute('aria-pressed', String(state.activePricing === opt.key));
+        btn.addEventListener('click', () => {
+            state.activePricing = opt.key;
+            syncFilterButtonsUI();
+            filterAndRender();
+        });
+        group.appendChild(btn);
+    });
+}
+
+function renderTopicFilters(resources) {
+    const rail = document.getElementById('filterContainer');
+    if (!rail) return;
+    rail.innerHTML = '';
+
+    const counts = new Map();
+    resources.forEach((item) => {
+        item.categories.forEach((cat) => {
+            counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
+    });
+
+    // Sort by frequency descending, then alphabetically
+    const sortedTopics = Array.from(counts.entries()).sort((a, b) => {
+        if (b[1] !== a[1]) return b[1] - a[1];
+        return a[0].localeCompare(b[0]);
+    });
+
+    // "All topics" chip
+    const allChip = createTopicChip('All topics', resources.length, 'all', true);
+    allChip.addEventListener('click', () => {
+        state.activeCategories.clear();
+        syncFilterButtonsUI();
         filterAndRender();
+    });
+    rail.appendChild(allChip);
+
+    sortedTopics.forEach(([topic, count]) => {
+        const chip = createTopicChip(topic, count, topic, false);
+        chip.addEventListener('click', () => {
+            toggleCategoryFilter(topic);
+        });
+        rail.appendChild(chip);
+    });
+
+    const toggleTopicsBtn = document.getElementById('toggleTopicsBtn');
+    if (toggleTopicsBtn) {
+        toggleTopicsBtn.hidden = sortedTopics.length <= 4;
+    }
+}
+
+function createTopicChip(label, count, tagValue, isActive) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `filter-chip${isActive ? ' active' : ''}`;
+    btn.dataset.tag = tagValue;
+    btn.setAttribute('aria-pressed', String(isActive));
+
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = label;
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'chip-count';
+    countSpan.textContent = String(count);
+
+    btn.append(labelSpan, countSpan);
+    return btn;
+}
+
+function toggleCategoryFilter(topic) {
+    if (state.activeCategories.has(topic)) {
+        state.activeCategories.delete(topic);
+    } else {
+        state.activeCategories.add(topic);
+    }
+    syncFilterButtonsUI();
+    filterAndRender();
+}
+
+function syncFilterButtonsUI() {
+    document.querySelectorAll('#pricingFilterGroup .segment-btn').forEach((btn) => {
+        const isActive = btn.dataset.pricing === state.activePricing;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+    });
+
+    const hasCategories = state.activeCategories.size > 0;
+    document.querySelectorAll('#filterContainer .filter-chip').forEach((btn) => {
+        const tag = btn.dataset.tag;
+        const isActive = tag === 'all' ? !hasCategories : state.activeCategories.has(tag);
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+    });
+}
+
+// ==========================================
+// FILTERING & RENDERING
+// ==========================================
+function getFilteredResources() {
+    return state.allResources.filter((item) => {
+        if (state.showSavedOnly && !state.savedIds.has(item.id)) {
+            return false;
+        }
+
+        if (state.activePricing !== 'all' && item.pricingKey !== state.activePricing) {
+            return false;
+        }
+
+        if (state.activeCategories.size > 0) {
+            const hasMatch = item.categories.some((cat) => state.activeCategories.has(cat));
+            if (!hasMatch) return false;
+        }
+
+        if (state.searchTerm) {
+            const haystack = [
+                item.name,
+                item.description,
+                item.categories.join(' '),
+                item.domain,
+                item.pricingLabel,
+            ]
+                .join(' ')
+                .toLowerCase();
+            if (!haystack.includes(state.searchTerm)) {
+                return false;
+            }
+        }
+
+        return true;
     });
 }
 
 function filterAndRender() {
-    const filtered = allResources.filter(item => {
-        // 1. Text Search
-        const matchesSearch = !currentSearchTerm ||
-            (item.name && item.name.toLowerCase().includes(currentSearchTerm)) ||
-            (item.description && item.description.toLowerCase().includes(currentSearchTerm)) ||
-            (item.category && item.category.toLowerCase().includes(currentSearchTerm));
+    const filtered = getFilteredResources();
+    const hasActiveFilter =
+        Boolean(state.searchTerm) ||
+        state.activeCategories.size > 0 ||
+        state.activePricing !== 'all' ||
+        state.showSavedOnly;
 
-        // 2. Category Filter
-        let matchesCategory = true;
-        if (activeCategoryFilters.size > 0) {
-            const itemTags = item.category.split(/\s*\/\s*|\s*,\s*/).map(t => t.trim());
-            matchesCategory = itemTags.some(tag => activeCategoryFilters.has(tag));
-        }
+    const resetBtn = document.getElementById('resetFiltersBtn');
+    if (resetBtn) {
+        resetBtn.hidden = !hasActiveFilter;
+    }
 
-        // 3. Pricing Filter
-        let matchesPricing = true;
-        if (activePricingFilters.size > 0) {
-            matchesPricing = activePricingFilters.has(item.pricing || 'Free');
-        }
+    const total = state.allResources.length;
+    const noun = total === 1 ? 'resource' : 'resources';
+    if (hasActiveFilter) {
+        updateStatusText(`Showing ${filtered.length} of ${total} ${noun}`);
+    } else {
+        updateStatusText(`${total} curated ${noun}`);
+    }
 
-        return matchesSearch && matchesCategory && matchesPricing;
-    });
-
-    renderResources(filtered);
+    renderResources(filtered, hasActiveFilter);
 }
 
-function renderResources(items) {
+function updateStatusText(message) {
+    const statusEl = document.getElementById('resultsStatus');
+    if (statusEl) {
+        statusEl.textContent = message;
+    }
+}
+
+function renderResources(items, hasActiveFilter) {
     const grid = document.getElementById('resourceGrid');
+    if (!grid) return;
     grid.innerHTML = '';
 
     if (items.length === 0) {
-        grid.innerHTML = `
-            <div class="loading-state">
-                <p>No resources match your filters.</p>
-            </div>
-        `;
+        grid.appendChild(buildEmptyState(hasActiveFilter));
         return;
     }
 
-    items.forEach(item => {
-        // Skip empty rows
-        if (!item.name) return;
-
-        const card = document.createElement('div');
-        card.className = 'resource-card';
-        card.style.animationDelay = `${Math.random() * 0.5}s`; // Staggered animation
-
-        // Ensure URL has protocol
-        let link = item.url;
-        if (link && !link.startsWith('http')) {
-            link = 'https://' + link;
-        }
-
-        // Professional Pricing Badge Logic
-        let pricingText = (item.pricing || 'Free').trim();
-        const lowerPricing = pricingText.toLowerCase();
-
-        let pricingClass = 'pricing-paid';
-        if (lowerPricing === 'free') {
-            pricingClass = 'pricing-free';
-        } else if (lowerPricing.includes('partial') || lowerPricing.includes('freemium')) {
-            pricingClass = 'pricing-partial';
-            pricingText = 'Partial Free'; // Updated Name
-        }
-
-        // ... existing link logic ...
-
-        let brandHue = 215; // Default Blue
-        let iconContent;
-
-        try {
-            if (link) {
-                const urlObj = new URL(link);
-                const domain = urlObj.hostname;
-                // brandHue = getDomainHue(domain); // Removed to prevent random orange fallback
-
-                // Smart Favicon
-                iconContent = `<img src="https://www.google.com/s2/favicons?domain=${domain}&sz=64" alt="${item.name}" class="resource-favicon">`;
-            } else {
-                iconContent = getCategoryIcon(item.category);
-            }
-        } catch (e) {
-            iconContent = getCategoryIcon(item.category);
-        }
-
-        card.style.setProperty('--brand-hue', brandHue); // Smart Variable
-
-        card.innerHTML = `
-            <div class="resource-header-row">
-                <div class="resource-icon-wrapper">
-                    ${iconContent}
-                </div>
-                <h3 class="resource-name">${item.name}</h3>
-            </div>
-            <p class="resource-desc">${item.description || 'No description available.'}</p>
-            <a href="${link}" target="_blank" rel="noopener noreferrer" class="resource-link">
-                Visit Resource
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 8px;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-            </a>
-            <div class="resource-meta">
-                ${item.category.split(/\s*[\/,]\s*/).filter(t => t.trim()).map(tag =>
-            `<span class="resource-category">${tag}</span>`
-        ).join('')}
-                <span class="resource-category ${pricingClass}">${pricingText}</span>
-            </div>
-        `;
-
-        if (link) {
-            // Need to append first to querySelector
-            grid.appendChild(card);
-
-            const domain = new URL(link).hostname;
-            const img = new Image();
-            img.crossOrigin = "Anonymous";
-            img.className = "resource-favicon";
-            img.alt = item.name;
-
-            img.onload = function () {
-                try {
-                    const canvas = document.createElement('canvas');
-                    const ctx = canvas.getContext('2d');
-                    canvas.width = img.naturalWidth || 64;
-                    canvas.height = img.naturalHeight || 64;
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                    const data = imageData.data;
-
-                    const colorBuckets = {};
-                    let pixelCount = 0;
-
-                    for (let i = 0; i < data.length; i += 4) {
-                        const r = data[i];
-                        const g = data[i + 1];
-                        const b = data[i + 2];
-                        const alpha = data[i + 3];
-
-                        if (alpha < 150) continue; 
-                        
-                        const brightness = (r * 0.299 + g * 0.587 + b * 0.114);
-                        if (brightness > 240 || brightness < 20) continue;
-
-                        const hsl = rgbToHsl(r, g, b);
-                        if (hsl[1] < 20) continue;
-
-                        const hueBucket = Math.floor(hsl[0] / 5) * 5;
-                        if (!colorBuckets[hueBucket]) {
-                            colorBuckets[hueBucket] = { count: 0, r, g, b, h: hsl[0] };
-                        }
-                        colorBuckets[hueBucket].count++;
-                        pixelCount++;
-                    }
-
-                    if (pixelCount > 0) {
-                        const sortedBuckets = Object.values(colorBuckets).sort((a, b) => b.count - a.count);
-                        card.style.setProperty('--brand-hue', sortedBuckets[0].h);
-                    } else {
-                        card.style.setProperty('--brand-hue', getDomainHue(domain));
-                    }
-                } catch (e) {
-                    card.style.setProperty('--brand-hue', getDomainHue(domain));
-                }
-            };
-
-            img.onerror = function () {
-                // Better fallback chain: DuckDuckGo -> Google -> Icon Font
-                if (img.src.includes('unavatar.io')) {
-                    img.src = `https://icons.duckduckgo.com/ip3/${domain}.ico`;
-                } else if (img.src.includes('duckduckgo.com')) {
-                    img.src = `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
-                } else {
-                    const wrapper = card.querySelector('.resource-icon-wrapper');
-                    if (wrapper) {
-                        wrapper.innerHTML = getCategoryIcon(item.category);
-                    }
-                    card.style.setProperty('--brand-hue', getDomainHue(domain));
-                }
-            };
-
-            const wrapper = card.querySelector('.resource-icon-wrapper');
-            if (wrapper) {
-                wrapper.innerHTML = '';
-                wrapper.appendChild(img);
-            }
-            
-            // Set source last to ensure all handlers are attached
-            img.src = `https://unavatar.io/${domain}?fallback=false`;
-        } else {
-            card.style.setProperty('--brand-hue', getDomainHue(item.category || item.name));
-            grid.appendChild(card);
-        }
+    const fragment = document.createDocumentFragment();
+    items.forEach((item) => {
+        fragment.appendChild(buildResourceCard(item));
     });
+    grid.appendChild(fragment);
 }
 
-function rgbToHsl(r, g, b) {
-    r /= 255, g /= 255, b /= 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    let h, s, l = (max + min) / 2;
+function buildResourceCard(item) {
+    const card = document.createElement('article');
+    card.className = 'resource-card';
+    card.dataset.resourceId = item.id;
+    card.style.setProperty('--brand-hue', String(item.hue));
 
-    if (max === min) {
-        h = s = 0; // achromatic
-    } else {
-        const d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-        switch (max) {
-            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-            case g: h = (b - r) / d + 2; break;
-            case b: h = (r - g) / d + 4; break;
+    if (state.spotlightId === item.id) {
+        card.classList.add('is-spotlight');
+    }
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'card-header';
+
+    const iconWrapper = document.createElement('div');
+    iconWrapper.className = 'resource-icon-wrapper';
+    populateIconWrapper(iconWrapper, item);
+
+    const titleBlock = document.createElement('div');
+    titleBlock.className = 'card-title-block';
+
+    const title = document.createElement('h2');
+    title.className = 'resource-name';
+    title.textContent = item.name;
+    titleBlock.appendChild(title);
+
+    if (item.displayHost) {
+        const host = document.createElement('span');
+        host.className = 'resource-domain';
+        host.textContent = item.displayHost;
+        titleBlock.appendChild(host);
+    }
+
+    const isSaved = state.savedIds.has(item.id);
+    const bookmarkBtn = document.createElement('button');
+    bookmarkBtn.type = 'button';
+    bookmarkBtn.className = `bookmark-btn${isSaved ? ' is-saved' : ''}`;
+    bookmarkBtn.setAttribute('aria-pressed', String(isSaved));
+    bookmarkBtn.setAttribute('aria-label', isSaved ? `Remove ${item.name} from saved` : `Save ${item.name}`);
+    bookmarkBtn.title = isSaved ? 'Remove bookmark' : 'Save resource';
+    bookmarkBtn.innerHTML =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>';
+    bookmarkBtn.addEventListener('click', () => toggleSavedResource(item, bookmarkBtn));
+
+    header.append(iconWrapper, titleBlock, bookmarkBtn);
+
+    // Description
+    const desc = document.createElement('p');
+    desc.className = 'resource-desc';
+    desc.textContent = item.description;
+
+    // Tags & Pricing
+    const meta = document.createElement('div');
+    meta.className = 'resource-meta';
+
+    item.categories.forEach((cat) => {
+        const tagBtn = document.createElement('button');
+        tagBtn.type = 'button';
+        tagBtn.className = 'resource-tag';
+        tagBtn.textContent = cat;
+        tagBtn.title = `Filter by ${cat}`;
+        tagBtn.addEventListener('click', () => {
+            if (!state.activeCategories.has(cat)) {
+                state.activeCategories.add(cat);
+                syncFilterButtonsUI();
+                filterAndRender();
+                showToast(`Filtered by ${cat}`);
+            } else {
+                toggleCategoryFilter(cat);
+            }
+        });
+        meta.appendChild(tagBtn);
+    });
+
+    const pricingBadge = document.createElement('span');
+    pricingBadge.className = `pricing-badge ${item.pricingClass}`;
+    pricingBadge.textContent = item.pricingLabel;
+    meta.appendChild(pricingBadge);
+
+    // Actions
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    if (item.url) {
+        const visitLink = document.createElement('a');
+        visitLink.className = 'resource-link';
+        visitLink.href = item.url;
+        visitLink.target = '_blank';
+        visitLink.rel = 'noopener noreferrer';
+        visitLink.setAttribute('aria-label', `Visit ${item.name} (opens in a new tab)`);
+
+        const ctaLabel = document.createElement('span');
+        ctaLabel.textContent = item.domain === 'play.google.com' ? 'Open on Google Play' : 'Visit resource';
+
+        visitLink.appendChild(ctaLabel);
+        visitLink.insertAdjacentHTML(
+            'beforeend',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>'
+        );
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-link-btn';
+        copyBtn.setAttribute('aria-label', `Copy link for ${item.name}`);
+        copyBtn.title = 'Copy link';
+        copyBtn.innerHTML =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+        copyBtn.addEventListener('click', () => copyResourceLink(item));
+
+        actions.append(visitLink, copyBtn);
+    }
+
+    card.append(header, desc, meta, actions);
+    return card;
+}
+
+function populateIconWrapper(wrapper, item) {
+    // Use category icon immediately for Play Store / App Store links or missing domains
+    if (!item.domain || item.domain === 'play.google.com' || item.domain === 'apps.apple.com') {
+        wrapper.innerHTML = getCategoryIcon(item.categories.join(' '));
+        return;
+    }
+
+    const img = document.createElement('img');
+    img.className = 'resource-favicon';
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+
+    img.onload = () => {
+        // Google favicon service returns a 16x16 generic globe when no icon exists
+        if (img.naturalWidth > 0 && img.naturalWidth <= 16 && img.src.includes('google.com/s2/favicons')) {
+            wrapper.innerHTML = getCategoryIcon(item.categories.join(' '));
         }
-        h /= 6;
-    }
-    return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+    };
+
+    img.onerror = () => {
+        wrapper.innerHTML = getCategoryIcon(item.categories.join(' '));
+    };
+
+    img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(item.domain)}&sz=128`;
+    wrapper.appendChild(img);
 }
 
-// Generate a consistent hue (0-360) from a string
-function getDomainHue(str) {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+// ==========================================
+// SAVED BOOKMARKS, COPY LINK & SPOTLIGHT
+// ==========================================
+function loadSavedIds() {
+    try {
+        const raw = localStorage.getItem(SAVED_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? new Set(parsed) : new Set();
+    } catch (_) {
+        return new Set();
     }
-    return Math.abs(hash % 360);
 }
 
-function getCategoryIcon(categoryString) {
-    const lower = categoryString.toLowerCase();
+function persistSavedIds() {
+    try {
+        localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(Array.from(state.savedIds)));
+    } catch (_) {
+        // Ignore storage quota / privacy mode errors
+    }
+}
 
-    // Default Icon (Book/Resource)
-    let icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>';
-
-    if (lower.includes('speaking') || lower.includes('pronunciation')) {
-        // Mic
-        icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>';
-    } else if (lower.includes('listening') || lower.includes('audio') || lower.includes('podcast')) {
-        // Headphones
-        icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>';
-    } else if (lower.includes('video') || lower.includes('youtube') || lower.includes('movie')) {
-        // Play Button
-        icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
-    } else if (lower.includes('game') || lower.includes('interact')) {
-        // Gamepad
-        icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="12" x2="10" y2="12"></line><line x1="8" y1="10" x2="8" y2="14"></line><line x1="15" y1="13" x2="15.01" y2="13"></line><line x1="18" y1="11" x2="18.01" y2="11"></line><rect x="2" y="6" width="20" height="12" rx="2"></rect></svg>';
-    } else if (lower.includes('ai') && lower.length < 5) { // "AI" check
-        // CPU/Sparkles
-        icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>';
-    } else if (lower.includes('writing') || lower.includes('grammar')) {
-        // Pen tool
-        icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle></svg>';
+function toggleSavedResource(item, btn) {
+    const willSave = !state.savedIds.has(item.id);
+    if (willSave) {
+        state.savedIds.add(item.id);
+        showToast(`Saved ${item.name}`);
+    } else {
+        state.savedIds.delete(item.id);
+        showToast(`Removed ${item.name} from saved`);
     }
 
-    return icon;
+    persistSavedIds();
+    updateSavedBadge();
 
+    btn.classList.toggle('is-saved', willSave);
+    btn.setAttribute('aria-pressed', String(willSave));
+    btn.setAttribute('aria-label', willSave ? `Remove ${item.name} from saved` : `Save ${item.name}`);
+    btn.title = willSave ? 'Remove bookmark' : 'Save resource';
+
+    if (state.showSavedOnly) {
+        filterAndRender();
+    }
+}
+
+function updateSavedBadge() {
+    const badge = document.getElementById('savedCountBadge');
+    if (!badge) return;
+    const count = state.savedIds.size;
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+}
+
+async function copyResourceLink(item) {
+    if (!item.url) return;
+    try {
+        await navigator.clipboard.writeText(item.url);
+        showToast(`Copied link for ${item.name}`);
+    } catch (_) {
+        const textarea = document.createElement('textarea');
+        textarea.value = item.url;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        textarea.remove();
+        showToast(`Copied link for ${item.name}`);
+    }
+}
+
+function highlightRandomResource() {
+    const pool = getFilteredResources();
+    const candidates = pool.length > 0 ? pool : state.allResources;
+    if (candidates.length === 0) return;
+
+    const different = candidates.filter((item) => item.id !== state.spotlightId);
+    const list = different.length > 0 ? different : candidates;
+    const pick = list[Math.floor(Math.random() * list.length)];
+
+    if (pool.length === 0) {
+        resetAllFilters();
+    }
+
+    state.spotlightId = pick.id;
+    filterAndRender();
+
+    const card = document.querySelector(`.resource-card[data-resource-id="${CSS.escape(pick.id)}"]`);
+    if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const link = card.querySelector('.resource-link');
+        link?.focus({ preventScroll: true });
+        showToast(`Picked ${pick.name} for you`);
+    }
+}
+
+let toastTimer;
+function showToast(message) {
+    const toast = document.getElementById('toastNotice');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        toast.hidden = true;
+    }, 2400);
+}
+
+// ==========================================
+// STATES & ICONS
+// ==========================================
+function renderSkeletons() {
+    const grid = document.getElementById('resourceGrid');
+    if (!grid) return;
+    grid.innerHTML = Array.from({ length: 6 })
+        .map(
+            () => `
+        <div class="skeleton-card" aria-hidden="true">
+            <div class="skeleton-header">
+                <div class="skeleton-box skeleton-icon"></div>
+                <div class="skeleton-box skeleton-title"></div>
+            </div>
+            <div class="skeleton-box skeleton-line"></div>
+            <div class="skeleton-box skeleton-line short"></div>
+            <div class="skeleton-box skeleton-btn"></div>
+        </div>`
+        )
+        .join('');
+}
+
+function buildEmptyState(hasActiveFilter) {
+    const panel = document.createElement('div');
+    panel.className = 'state-panel';
+
+    const icon = document.createElement('div');
+    icon.className = 'state-icon';
+    icon.innerHTML =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
+
+    const title = document.createElement('h2');
+    title.className = 'state-title';
+    title.textContent = state.showSavedOnly
+        ? 'No saved resources yet'
+        : 'No matching resources found';
+
+    const desc = document.createElement('p');
+    desc.className = 'state-desc';
+    desc.textContent = state.showSavedOnly
+        ? 'Tap the bookmark icon on any resource card to keep your favorites handy here.'
+        : 'Try another search term or clear your active filters to see all available tools.';
+
+    panel.append(icon, title, desc);
+
+    if (hasActiveFilter) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'state-action-btn';
+        btn.textContent = 'Reset all filters';
+        btn.addEventListener('click', resetAllFilters);
+        panel.appendChild(btn);
+    }
+
+    return panel;
 }
 
 function showError(error) {
+    updateStatusText('Could not load resources');
     const grid = document.getElementById('resourceGrid');
-    if (grid) {
-        grid.innerHTML = `
-            <div class="loading-state">
-                <p style="color: #e53e3e;">Unable to load resources. Please try again later.</p>
-                <p style="font-size: 0.8rem; margin-top: 0.5rem;">${error.message}</p>
-            </div>
-        `;
-    }
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const panel = document.createElement('div');
+    panel.className = 'state-panel is-error';
+
+    const icon = document.createElement('div');
+    icon.className = 'state-icon';
+    icon.innerHTML =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+
+    const title = document.createElement('h2');
+    title.className = 'state-title';
+    title.textContent = 'Unable to load the resource library';
+
+    const desc = document.createElement('p');
+    desc.className = 'state-desc';
+    desc.textContent = error?.message || 'Please check your internet connection and try again.';
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'state-action-btn';
+    retryBtn.textContent = 'Try again';
+    retryBtn.addEventListener('click', init);
+
+    panel.append(icon, title, desc, retryBtn);
+    grid.appendChild(panel);
     console.error(error);
+}
+
+function getCategoryIcon(categoryString) {
+    const lower = String(categoryString || '').toLowerCase();
+
+    if (/\bai\b/.test(lower)) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path><path d="M5 17l.8 1.9L7.7 19.7l-1.9.8L5 22l-.8-1.5L2.3 19.7l1.9-.8L5 17z"></path></svg>';
+    }
+    if (lower.includes('speaking') || lower.includes('pronunciation')) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>';
+    }
+    if (lower.includes('listening') || lower.includes('audio') || lower.includes('podcast')) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>';
+    }
+    if (lower.includes('video') || lower.includes('youtube') || lower.includes('movie')) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+    }
+    if (lower.includes('game') || lower.includes('gamif')) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="12" x2="10" y2="12"></line><line x1="8" y1="10" x2="8" y2="14"></line><line x1="15" y1="13" x2="15.01" y2="13"></line><line x1="18" y1="11" x2="18.01" y2="11"></line><rect x="2" y="6" width="20" height="12" rx="2"></rect></svg>';
+    }
+    if (lower.includes('mobile') || lower.includes('app')) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>';
+    }
+    if (lower.includes('poll') || lower.includes('survey')) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>';
+    }
+    if (lower.includes('writing') || lower.includes('grammar') || lower.includes('spelling') || lower.includes('phonics')) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path></svg>';
+    }
+
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>';
 }
