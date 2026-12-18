@@ -153,10 +153,17 @@ class AmbientParticles {
 // ==========================================
 // INITIALIZATION
 // ==========================================
+const prefersReducedMotion = () =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const supportsFineHover = () =>
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches && !prefersReducedMotion();
+
 document.addEventListener('DOMContentLoaded', () => {
     new AmbientParticles();
     bindGlobalControls();
     init();
+    scheduleHeaderGlobe();
 });
 
 async function init() {
@@ -170,7 +177,7 @@ async function init() {
         renderPricingControls(data);
         renderTopicFilters(data);
         updateSavedBadge();
-        filterAndRender();
+        filterAndRender({ animate: false });
 
         const surpriseBtn = document.getElementById('surpriseBtn');
         if (surpriseBtn && data.length > 1) {
@@ -178,6 +185,101 @@ async function init() {
         }
     } catch (error) {
         showError(error);
+    }
+}
+
+function scheduleHeaderGlobe() {
+    if (window.innerWidth <= 768 || prefersReducedMotion()) return;
+    const run = () => initHeaderGlobe();
+    if ('requestIdleCallback' in window) {
+        requestIdleCallback(run, { timeout: 600 });
+    } else {
+        setTimeout(run, 150);
+    }
+}
+
+async function initHeaderGlobe() {
+    const wrap = document.getElementById('headerGlobeWrap');
+    const canvas = document.getElementById('cobeGlobe');
+    if (!wrap || !canvas || window.innerWidth <= 768 || prefersReducedMotion()) return;
+
+    try {
+        const { default: createGlobe } = await import('https://esm.sh/cobe@0.6.3');
+        let phi = 0.6;
+        let pointerDownX = null;
+        let dragDelta = 0;
+        let isVisible = true;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const size = 108;
+
+        canvas.width = size * dpr;
+        canvas.height = size * dpr;
+
+        const globe = createGlobe(canvas, {
+            devicePixelRatio: dpr,
+            width: size * dpr,
+            height: size * dpr,
+            phi,
+            theta: 0.28,
+            dark: 0,
+            diffuse: 1.2,
+            mapSamples: 9000,
+            mapBrightness: 4.5,
+            baseColor: [0.94, 0.96, 0.99],
+            markerColor: [0.788, 0.541, 0.11],
+            glowColor: [0.88, 0.92, 0.97],
+            markers: [
+                { location: [51.5074, -0.1278], size: 0.06 }, // London (BBC / British Council)
+                { location: [40.7128, -74.006], size: 0.05 }, // New York
+                { location: [43.6532, -79.3832], size: 0.04 }, // Toronto
+                { location: [30.0444, 31.2357], size: 0.05 }, // Cairo
+                { location: [35.6762, 139.6503], size: 0.04 }, // Tokyo
+                { location: [-33.8688, 151.2093], size: 0.04 }, // Sydney
+            ],
+            onRender: (renderState) => {
+                if (!isVisible || document.hidden) return;
+                if (pointerDownX === null) {
+                    phi += 0.004;
+                }
+                renderState.phi = phi + dragDelta;
+            },
+        });
+
+        wrap.hidden = false;
+
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    isVisible = Boolean(entries[0]?.isIntersecting);
+                },
+                { threshold: 0.05 }
+            );
+            observer.observe(wrap);
+        }
+
+        wrap.addEventListener('pointerdown', (e) => {
+            pointerDownX = e.clientX;
+            wrap.setPointerCapture?.(e.pointerId);
+        });
+
+        wrap.addEventListener('pointermove', (e) => {
+            if (pointerDownX === null) return;
+            const delta = e.clientX - pointerDownX;
+            pointerDownX = e.clientX;
+            phi += delta * 0.01;
+        });
+
+        const endDrag = () => {
+            pointerDownX = null;
+            dragDelta = 0;
+        };
+        wrap.addEventListener('pointerup', endDrag);
+        wrap.addEventListener('pointercancel', endDrag);
+
+        window.addEventListener('pagehide', () => globe.destroy(), { once: true });
+    } catch (_) {
+        // Keep globe container hidden cleanly if WebGL or CDN fails
+        wrap.hidden = true;
     }
 }
 
@@ -208,6 +310,7 @@ function parseSheetData(rows) {
 
     const headers = rows[0].map((h) => String(h || '').trim().toLowerCase());
     const resources = [];
+    const seenIds = new Map();
 
     for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
@@ -230,8 +333,13 @@ function parseSheetData(rows) {
         const categories = parseCategories(raw.category);
         const pricing = normalizePricing(raw.pricing);
 
+        const baseId = slugify(`${raw.name}-${domain || i}`) || `resource-${i}`;
+        const dupCount = seenIds.get(baseId) || 0;
+        seenIds.set(baseId, dupCount + 1);
+        const uniqueId = dupCount === 0 ? baseId : `${baseId}-${dupCount + 1}`;
+
         resources.push({
-            id: slugify(`${raw.name}-${domain || i}`),
+            id: uniqueId,
             name: raw.name,
             description: raw.description || 'No description available yet.',
             url,
@@ -346,7 +454,7 @@ function bindGlobalControls() {
             state.searchTerm = e.target.value.trim().toLowerCase();
             if (clearSearchBtn) clearSearchBtn.hidden = !e.target.value;
             if (searchField) searchField.classList.toggle('has-value', Boolean(e.target.value));
-            filterAndRender();
+            filterAndRender({ animate: false });
         });
 
         searchInput.addEventListener('keydown', (e) => {
@@ -606,7 +714,7 @@ function getFilteredResources() {
     });
 }
 
-function filterAndRender() {
+function filterAndRender({ animate = true } = {}) {
     const filtered = getFilteredResources();
     const hasActiveFilter =
         Boolean(state.searchTerm) ||
@@ -627,7 +735,13 @@ function filterAndRender() {
         updateStatusText(`${total} curated ${noun}`);
     }
 
-    renderResources(filtered, hasActiveFilter);
+    if (animate && typeof document.startViewTransition === 'function' && !prefersReducedMotion()) {
+        document.startViewTransition(() => {
+            renderResources(filtered, hasActiveFilter);
+        });
+    } else {
+        renderResources(filtered, hasActiveFilter);
+    }
 }
 
 function updateStatusText(message) {
@@ -659,10 +773,15 @@ function buildResourceCard(item) {
     card.className = 'resource-card';
     card.dataset.resourceId = item.id;
     card.style.setProperty('--brand-hue', String(item.hue));
+    card.style.viewTransitionName = `card-${item.id}`;
 
     if (state.spotlightId === item.id) {
         card.classList.add('is-spotlight');
     }
+
+    const spotlight = document.createElement('div');
+    spotlight.className = 'card-spotlight';
+    spotlight.setAttribute('aria-hidden', 'true');
 
     // Header
     const header = document.createElement('div');
@@ -766,8 +885,42 @@ function buildResourceCard(item) {
         actions.append(visitLink, copyBtn);
     }
 
-    card.append(header, desc, meta, actions);
+    card.append(spotlight, header, desc, meta, actions);
+    attachCardTilt(card);
     return card;
+}
+
+function attachCardTilt(card) {
+    if (!supportsFineHover()) return;
+
+    let rafId = null;
+    card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+            const normX = (x / rect.width - 0.5) * 2; // -1..1
+            const normY = (y / rect.height - 0.5) * 2; // -1..1
+            const maxDeg = 4;
+
+            card.style.setProperty('--tilt-x', `${(-normY * maxDeg).toFixed(2)}deg`);
+            card.style.setProperty('--tilt-y', `${(normX * maxDeg).toFixed(2)}deg`);
+            card.style.setProperty('--mouse-x', `${x.toFixed(1)}px`);
+            card.style.setProperty('--mouse-y', `${y.toFixed(1)}px`);
+            rafId = null;
+        });
+    });
+
+    card.addEventListener('mouseleave', () => {
+        if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+        }
+        card.style.setProperty('--tilt-x', '0deg');
+        card.style.setProperty('--tilt-y', '0deg');
+    });
 }
 
 function populateIconWrapper(wrapper, item) {
