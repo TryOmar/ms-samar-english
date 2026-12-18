@@ -8,9 +8,9 @@ A curated, responsive web directory of trusted tools, interactive games, listeni
 
 ## Screenshots
 
-| Desktop | Mobile |
-| --- | --- |
-| ![Desktop view of Ms. Samar's English Resource Library](assets/screenshot-desktop.png) | ![Mobile view of Ms. Samar's English Resource Library](assets/screenshot-mobile.png) |
+| Desktop (Light) | Desktop (Midnight Dark) | Mobile |
+| --- | --- | --- |
+| ![Desktop light view of Ms. Samar's English Resource Library](assets/screenshot-desktop.png) | ![Desktop Midnight dark view of Ms. Samar's English Resource Library](assets/screenshot-dark.png) | ![Mobile view of Ms. Samar's English Resource Library](assets/screenshot-mobile.png) |
 
 ---
 
@@ -37,7 +37,9 @@ Expected spreadsheet columns in `Sheet1`:
 
 - **Instant Search & Keyboard Shortcut:** Search across resource names, descriptions, topics, and domains, with `/` to focus search and a quick clear button.
 - **Topic & Pricing Filters:** Segmented pricing filter (`All`, `Free`, `Free + Paid`) paired with frequency-sorted topic chips. On mobile, topics sit in a scrollable horizontal rail with an expand toggle (`All topics` / `Show less`) so cards stay immediately visible above the fold.
-- **Bookmarks & Quick Actions:** Save favorite tools locally in `localStorage` (`Saved`), copy resource links in one click, or use **Pick one for me** to highlight a random resource.
+- **Bookmarks & Quick Actions:** Save favorite tools locally in `localStorage` (`Saved`), copy resource links in one click, or use **Pick one for me** for a roulette spotlight with a sparkle burst.
+- **Interactive 3D & Motion:** Features a draggable ~5–6 KB COBE 3D WebGL globe in the header (synced to light/dark themes), subtle CSS 3D card tilt and cursor spotlight, native View Transitions when filtering, and a 3D flipping **Word / Idiom of the Day** card.
+- **Midnight Study Dark Mode:** Sun/Moon toggle with a smooth circular View Transition wipe, persisted in `localStorage` with zero flash on reload.
 - **Responsive & Accessible:** Built with semantic HTML, visible `:focus-visible` states, skeleton loading placeholders, smart favicon/category-icon fallbacks, and full `prefers-reduced-motion` support.
 
 ---

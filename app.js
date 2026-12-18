@@ -6,6 +6,97 @@ const API_KEY = 'AIzaSyCeHpaKdtMFln7tpZefeNluAfwvPlQbzjk';
 const SHEET_NAME = 'Sheet1';
 const API_URL = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_NAME}?key=${API_KEY}`;
 const SAVED_STORAGE_KEY = 'ms_samar_saved_resources_v1';
+const THEME_STORAGE_KEY = 'ms_samar_theme_v1';
+
+const WORD_OF_THE_DAY_DECK = [
+    {
+        kind: 'Word of the day',
+        term: 'Serendipity',
+        phonetic: 'noun (/ˌser.ənˈdɪp.ə.ti/)',
+        meaning: 'Finding something wonderful when you were not looking for it.',
+        example: '“Discovering this podcast was pure serendipity.”',
+    },
+    {
+        kind: 'Idiom of the day',
+        term: 'Break the ice',
+        phonetic: 'idiom',
+        meaning: 'Say or do something friendly to help people feel relaxed together.',
+        example: '“A quick warm-up game helps break the ice in class.”',
+    },
+    {
+        kind: 'Word of the day',
+        term: 'Eloquent',
+        phonetic: 'adjective (/ˈel.ə.kwənt/)',
+        meaning: 'Speaking or writing clearly, smoothly, and persuasively.',
+        example: '“She gave an eloquent summary of the story.”',
+    },
+    {
+        kind: 'Idiom of the day',
+        term: 'Piece of cake',
+        phonetic: 'idiom',
+        meaning: 'Something that is very easy to do.',
+        example: '“After practicing twice, the quiz felt like a piece of cake.”',
+    },
+    {
+        kind: 'Word of the day',
+        term: 'Resilient',
+        phonetic: 'adjective (/rɪˈzɪl.jənt/)',
+        meaning: 'Able to recover quickly and keep going after a setback.',
+        example: '“Resilient learners treat mistakes as stepping stones.”',
+    },
+    {
+        kind: 'Idiom of the day',
+        term: 'Hit the books',
+        phonetic: 'idiom',
+        meaning: 'To begin studying seriously and with focus.',
+        example: '“I need to hit the books before Friday’s speaking test.”',
+    },
+    {
+        kind: 'Word of the day',
+        term: 'Curate',
+        phonetic: 'verb (/kjʊəˈreɪt/)',
+        meaning: 'To carefully select and organize the best items in a collection.',
+        example: '“Ms. Samar curates practical websites for every skill.”',
+    },
+    {
+        kind: 'Idiom of the day',
+        term: 'Once in a blue moon',
+        phonetic: 'idiom',
+        meaning: 'Something that happens very rarely.',
+        example: '“We skip vocabulary games only once in a blue moon.”',
+    },
+    {
+        kind: 'Word of the day',
+        term: 'Ubiquitous',
+        phonetic: 'adjective (/juːˈbɪk.wɪ.təs/)',
+        meaning: 'Present, appearing, or found almost everywhere.',
+        example: '“English idioms are ubiquitous in movies and songs.”',
+    },
+    {
+        kind: 'Idiom of the day',
+        term: 'Read between the lines',
+        phonetic: 'idiom',
+        meaning: 'Understand a hidden or indirect meaning that is not stated directly.',
+        example: '“Listening to tone helps you read between the lines.”',
+    },
+    {
+        kind: 'Word of the day',
+        term: 'Perspicacious',
+        phonetic: 'adjective (/ˌpɜː.spɪˈkeɪ.ʃəs/)',
+        meaning: 'Quick to notice and understand subtle details.',
+        example: '“Her perspicacious question sparked a great discussion.”',
+    },
+    {
+        kind: 'Idiom of the day',
+        term: 'Speak of the devil',
+        phonetic: 'idiom',
+        meaning: 'Said when the person you were just talking about arrives.',
+        example: '“Speak of the devil — Omar just joined the call!”',
+    },
+];
+
+let ambientParticles = null;
+let globeController = null;
 
 const state = {
     allResources: [],
@@ -15,6 +106,8 @@ const state = {
     searchTerm: '',
     savedIds: loadSavedIds(),
     spotlightId: null,
+    isRouletteRunning: false,
+    wotdIndex: getDailyWotdIndex(),
 };
 
 // Accessible curated hues (avoids harsh neon yellows/cyans)
@@ -56,12 +149,26 @@ class AmbientParticles {
         this.particles = [];
         this.rafId = null;
         this.isRunning = false;
-        this.colors = ['#132238', '#2c5282', '#c98a1c', '#176b46'];
+        this.colors = this.getPalette(getActiveTheme());
 
         this.resize();
         this.createParticles();
         this.bindEvents();
         this.start();
+    }
+
+    getPalette(theme) {
+        return theme === 'dark'
+            ? ['#93c5fd', '#e5aa3b', '#6ee7b7', '#cbd5e1']
+            : ['#132238', '#2c5282', '#c98a1c', '#176b46'];
+    }
+
+    setTheme(theme) {
+        if (!this.particles?.length) return;
+        this.colors = this.getPalette(theme);
+        this.particles.forEach((p, idx) => {
+            p.color = this.colors[idx % this.colors.length];
+        });
     }
 
     resize() {
@@ -159,12 +266,137 @@ const prefersReducedMotion = () =>
 const supportsFineHover = () =>
     window.matchMedia('(hover: hover) and (pointer: fine)').matches && !prefersReducedMotion();
 
+function getActiveTheme() {
+    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+function getDailyWotdIndex() {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now - start) / 86400000);
+    return Math.abs(dayOfYear) % WORD_OF_THE_DAY_DECK.length;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-    new AmbientParticles();
+    ambientParticles = new AmbientParticles();
+    initThemeToggle();
+    initWordOfTheDay();
     bindGlobalControls();
     init();
     scheduleHeaderGlobe();
 });
+
+function initThemeToggle() {
+    const btn = document.getElementById('themeToggleBtn');
+    if (!btn) return;
+    syncThemeButtonUI(getActiveTheme());
+    btn.addEventListener('click', () => toggleThemeWithReveal(btn));
+}
+
+function syncThemeButtonUI(theme) {
+    const btn = document.getElementById('themeToggleBtn');
+    const isDark = theme === 'dark';
+    if (btn) {
+        btn.setAttribute('aria-pressed', String(isDark));
+        btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to Midnight dark mode');
+        btn.title = isDark ? 'Switch to daylight library' : 'Switch to Midnight Study mode';
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+        meta.setAttribute('content', isDark ? '#0b1422' : '#132238');
+    }
+}
+
+function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    if (isDark) {
+        document.documentElement.dataset.theme = 'dark';
+    } else {
+        delete document.documentElement.dataset.theme;
+    }
+    try {
+        localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (_) {
+        // Ignore storage errors
+    }
+    syncThemeButtonUI(theme);
+    ambientParticles?.setTheme(theme);
+    globeController?.setTheme(theme);
+}
+
+function toggleThemeWithReveal(triggerBtn) {
+    const nextTheme = getActiveTheme() === 'dark' ? 'light' : 'dark';
+
+    if (typeof document.startViewTransition !== 'function' || prefersReducedMotion()) {
+        applyTheme(nextTheme);
+        return;
+    }
+
+    const rect = triggerBtn.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+    );
+
+    const root = document.documentElement;
+    root.style.setProperty('--vt-x', `${x}px`);
+    root.style.setProperty('--vt-y', `${y}px`);
+    root.style.setProperty('--vt-r', `${endRadius}px`);
+    root.classList.add('is-theme-transitioning');
+
+    const transition = document.startViewTransition(() => {
+        applyTheme(nextTheme);
+    });
+
+    transition.finished.finally(() => {
+        root.classList.remove('is-theme-transitioning');
+    });
+}
+
+function initWordOfTheDay() {
+    const card = document.getElementById('wotdCard');
+    const nextBtn = document.getElementById('wotdNextBtn');
+    if (!card) return;
+
+    renderWordOfTheDay(state.wotdIndex);
+
+    card.addEventListener('click', () => {
+        const flipped = card.classList.toggle('is-flipped');
+        card.setAttribute('aria-expanded', String(flipped));
+    });
+
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            const wasFlipped = card.classList.contains('is-flipped');
+            state.wotdIndex = (state.wotdIndex + 1) % WORD_OF_THE_DAY_DECK.length;
+            if (wasFlipped) {
+                card.classList.remove('is-flipped');
+                card.setAttribute('aria-expanded', 'false');
+                setTimeout(() => renderWordOfTheDay(state.wotdIndex), 220);
+            } else {
+                renderWordOfTheDay(state.wotdIndex);
+            }
+        });
+    }
+}
+
+function renderWordOfTheDay(index) {
+    const entry = WORD_OF_THE_DAY_DECK[index];
+    if (!entry) return;
+    const kind = document.getElementById('wotdKind');
+    const term = document.getElementById('wotdTerm');
+    const phonetic = document.getElementById('wotdPhonetic');
+    const meaning = document.getElementById('wotdMeaning');
+    const example = document.getElementById('wotdExample');
+
+    if (kind) kind.textContent = entry.kind;
+    if (term) term.textContent = entry.term;
+    if (phonetic) phonetic.textContent = entry.phonetic;
+    if (meaning) meaning.textContent = entry.meaning;
+    if (example) example.textContent = entry.example;
+}
 
 async function init() {
     renderSkeletons();
@@ -207,45 +439,58 @@ async function initHeaderGlobe() {
         const { default: createGlobe } = await import('https://esm.sh/cobe@0.6.3');
         let phi = 0.6;
         let pointerDownX = null;
-        let dragDelta = 0;
         let isVisible = true;
+        let globeInstance = null;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const size = 108;
 
-        canvas.width = size * dpr;
-        canvas.height = size * dpr;
+        const buildGlobe = (theme) => {
+            if (globeInstance) {
+                globeInstance.destroy();
+            }
+            const isDark = theme === 'dark';
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
 
-        const globe = createGlobe(canvas, {
-            devicePixelRatio: dpr,
-            width: size * dpr,
-            height: size * dpr,
-            phi,
-            theta: 0.28,
-            dark: 0,
-            diffuse: 1.2,
-            mapSamples: 9000,
-            mapBrightness: 4.5,
-            baseColor: [0.94, 0.96, 0.99],
-            markerColor: [0.788, 0.541, 0.11],
-            glowColor: [0.88, 0.92, 0.97],
-            markers: [
-                { location: [51.5074, -0.1278], size: 0.06 }, // London (BBC / British Council)
-                { location: [40.7128, -74.006], size: 0.05 }, // New York
-                { location: [43.6532, -79.3832], size: 0.04 }, // Toronto
-                { location: [30.0444, 31.2357], size: 0.05 }, // Cairo
-                { location: [35.6762, 139.6503], size: 0.04 }, // Tokyo
-                { location: [-33.8688, 151.2093], size: 0.04 }, // Sydney
-            ],
-            onRender: (renderState) => {
-                if (!isVisible || document.hidden) return;
-                if (pointerDownX === null) {
-                    phi += 0.004;
-                }
-                renderState.phi = phi + dragDelta;
-            },
-        });
+            globeInstance = createGlobe(canvas, {
+                devicePixelRatio: dpr,
+                width: size * dpr,
+                height: size * dpr,
+                phi,
+                theta: 0.28,
+                dark: isDark ? 1 : 0,
+                diffuse: isDark ? 2.0 : 1.2,
+                mapSamples: 10000,
+                mapBrightness: isDark ? 10 : 4.5,
+                baseColor: isDark ? [0.36, 0.54, 0.8] : [0.94, 0.96, 0.99],
+                markerColor: isDark ? [1, 0.78, 0.24] : [0.788, 0.541, 0.11],
+                glowColor: isDark ? [0.32, 0.5, 0.76] : [0.88, 0.92, 0.97],
+                markers: [
+                    { location: [51.5074, -0.1278], size: 0.06 }, // London (BBC / British Council)
+                    { location: [40.7128, -74.006], size: 0.05 }, // New York
+                    { location: [43.6532, -79.3832], size: 0.04 }, // Toronto
+                    { location: [30.0444, 31.2357], size: 0.05 }, // Cairo
+                    { location: [35.6762, 139.6503], size: 0.04 }, // Tokyo
+                    { location: [-33.8688, 151.2093], size: 0.04 }, // Sydney
+                ],
+                onRender: (renderState) => {
+                    if (!isVisible || document.hidden) return;
+                    if (pointerDownX === null) {
+                        phi += 0.004;
+                    }
+                    renderState.phi = phi;
+                },
+            });
+        };
 
         wrap.hidden = false;
+        buildGlobe(getActiveTheme());
+
+        globeController = {
+            setTheme(nextTheme) {
+                buildGlobe(nextTheme);
+            },
+        };
 
         if ('IntersectionObserver' in window) {
             const observer = new IntersectionObserver(
@@ -271,12 +516,18 @@ async function initHeaderGlobe() {
 
         const endDrag = () => {
             pointerDownX = null;
-            dragDelta = 0;
         };
         wrap.addEventListener('pointerup', endDrag);
         wrap.addEventListener('pointercancel', endDrag);
 
-        window.addEventListener('pagehide', () => globe.destroy(), { once: true });
+        window.addEventListener(
+            'pagehide',
+            () => {
+                globeInstance?.destroy();
+                globeController = null;
+            },
+            { once: true }
+        );
     } catch (_) {
         // Keep globe container hidden cleanly if WebGL or CDN fails
         wrap.hidden = true;
@@ -1021,29 +1272,100 @@ async function copyResourceLink(item) {
     }
 }
 
-function highlightRandomResource() {
+async function highlightRandomResource() {
+    if (state.isRouletteRunning) return;
+
     const pool = getFilteredResources();
     const candidates = pool.length > 0 ? pool : state.allResources;
     if (candidates.length === 0) return;
-
-    const different = candidates.filter((item) => item.id !== state.spotlightId);
-    const list = different.length > 0 ? different : candidates;
-    const pick = list[Math.floor(Math.random() * list.length)];
 
     if (pool.length === 0) {
         resetAllFilters();
     }
 
+    const different = candidates.filter((item) => item.id !== state.spotlightId);
+    const list = different.length > 0 ? different : candidates;
+    const pick = list[Math.floor(Math.random() * list.length)];
+
+    const visibleCards = Array.from(document.querySelectorAll('.resource-card'));
+    if (prefersReducedMotion() || visibleCards.length < 3) {
+        finalizeSpotlight(pick, false);
+        return;
+    }
+
+    state.isRouletteRunning = true;
+    document.querySelectorAll('.resource-card.is-spotlight, .resource-card.is-roulette').forEach((el) => {
+        el.classList.remove('is-spotlight', 'is-roulette');
+    });
+
+    const delays = [80, 105, 135, 175, 225];
+    let prevCard = null;
+    for (let i = 0; i < delays.length; i++) {
+        const randomCard = visibleCards[Math.floor(Math.random() * visibleCards.length)];
+        if (prevCard) prevCard.classList.remove('is-roulette');
+        randomCard.classList.add('is-roulette');
+        prevCard = randomCard;
+        await new Promise((resolve) => setTimeout(resolve, delays[i]));
+    }
+    if (prevCard) prevCard.classList.remove('is-roulette');
+
+    state.isRouletteRunning = false;
+    finalizeSpotlight(pick, true);
+}
+
+function finalizeSpotlight(pick, celebrate) {
     state.spotlightId = pick.id;
-    filterAndRender();
+    document.querySelectorAll('.resource-card.is-spotlight').forEach((el) => {
+        el.classList.remove('is-spotlight');
+    });
 
     const card = document.querySelector(`.resource-card[data-resource-id="${CSS.escape(pick.id)}"]`);
     if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('is-spotlight');
+        card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
         const link = card.querySelector('.resource-link');
         link?.focus({ preventScroll: true });
+        if (celebrate) {
+            setTimeout(() => spawnSparkleBurst(card), 180);
+        }
         showToast(`Picked ${pick.name} for you`);
+    } else {
+        filterAndRender({ animate: false });
     }
+}
+
+function spawnSparkleBurst(targetEl) {
+    const rect = targetEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = Math.max(40, Math.min(window.innerHeight - 40, rect.top + rect.height * 0.35));
+
+    const burst = document.createElement('div');
+    burst.className = 'sparkle-burst';
+    burst.style.left = `${cx}px`;
+    burst.style.top = `${cy}px`;
+
+    const isDark = getActiveTheme() === 'dark';
+    const colors = isDark
+        ? ['#e5aa3b', '#fcd34d', '#93c5fd', '#6ee7b7', '#f1f5f9']
+        : ['#c98a1c', '#132238', '#2c5282', '#176b46', '#e5aa3b'];
+
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
+        const dist = 62 + Math.random() * 58;
+        const dot = document.createElement('span');
+        dot.className = 'sparkle-dot';
+        dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+        dot.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+        dot.style.setProperty('--spark-color', colors[i % colors.length]);
+        const size = 6 + Math.random() * 5;
+        dot.style.width = `${size}px`;
+        dot.style.height = `${size}px`;
+        burst.appendChild(dot);
+    }
+
+    document.body.appendChild(burst);
+    setTimeout(() => burst.remove(), 820);
 }
 
 let toastTimer;
